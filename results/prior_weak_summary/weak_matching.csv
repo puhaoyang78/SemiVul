@@ -1,0 +1,10 @@
+seed,case,pairs,same_project_as_score3,median_model_tokens,distinct_projects,pseudo_positive,agreement_with_weak_label
+1234,score3,61,61,505.0,43,0,0.5
+1234,score12,61,45,512.0,40,0,0.5
+1234,more_clean,61,49,512.0,37,,
+123456,score3,61,61,505.0,43,24,0.5163934426229508
+123456,score12,61,45,512.0,40,17,0.5081967213114754
+123456,more_clean,61,48,512.0,36,,
+42,score3,61,61,505.0,43,16,0.5
+42,score12,61,45,512.0,40,11,0.5081967213114754
+42,more_clean,61,49,512.0,38,,

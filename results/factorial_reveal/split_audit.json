@@ -1,0 +1,36 @@
+{
+  "source_rows": 22734,
+  "retained_rows": 22734,
+  "diagnostic_rows": 1697,
+  "split_labels": {
+    "train": {
+      "0": 14801,
+      "1": 1583
+    },
+    "valid": {
+      "0": 1626,
+      "1": 177
+    },
+    "test": {
+      "0": 4067,
+      "1": 480
+    }
+  },
+  "overlap": {
+    "train_valid": {
+      "right_rows_with_duplicate_code": 39,
+      "shared_commit_keys": null,
+      "shared_source_group_keys": 583
+    },
+    "train_test": {
+      "right_rows_with_duplicate_code": 98,
+      "shared_commit_keys": null,
+      "shared_source_group_keys": 786
+    },
+    "valid_test": {
+      "right_rows_with_duplicate_code": 10,
+      "shared_commit_keys": null,
+      "shared_source_group_keys": 526
+    }
+  }
+}

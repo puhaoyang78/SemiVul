@@ -1,0 +1,33 @@
+{
+  "icvul": {
+    "n_paired_proportions": 3,
+    "pretrained_top10_project_lift": 0.28255292920740693,
+    "pretrained_top10_balanced_label_lift": 0.006375459707990222,
+    "cold_start_ratios_meeting_gate": [],
+    "weak_initial_teacher_and_pseudo_labels": true,
+    "run_checkpoint_control": true,
+    "descriptive_spearman": {
+      "teacher_valid_roc_auc vs pseudo_mcc": 0.5,
+      "teacher_valid_roc_auc vs delta_test_mcc": 1.0,
+      "pseudo_mcc vs delta_test_mcc": 0.5,
+      "pseudo_mcc vs delta_test_pr_auc": 1.0
+    }
+  },
+  "reveal": {
+    "n_paired_proportions": 3,
+    "pretrained_top10_project_lift": 0.11482046803653123,
+    "pretrained_top10_balanced_label_lift": 0.05459727132299291,
+    "cold_start_ratios_meeting_gate": [
+      10,
+      30
+    ],
+    "weak_initial_teacher_and_pseudo_labels": false,
+    "run_checkpoint_control": true,
+    "descriptive_spearman": {
+      "teacher_valid_roc_auc vs pseudo_mcc": 0.5,
+      "teacher_valid_roc_auc vs delta_test_mcc": -0.5,
+      "pseudo_mcc vs delta_test_mcc": -1.0,
+      "pseudo_mcc vs delta_test_pr_auc": -0.5
+    }
+  }
+}

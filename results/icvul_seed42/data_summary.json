@@ -1,0 +1,89 @@
+{
+  "raw_labels": {
+    "1": 6276,
+    "0": 9120
+  },
+  "fix_cve_mapping_rows": 4712,
+  "exact_duplicates_removed": 5,
+  "retained_labels": {
+    "1": 6275,
+    "0": 9116
+  },
+  "splits": {
+    "train": {
+      "samples": 12209,
+      "labels": {
+        "1": 5120,
+        "0": 7089
+      },
+      "projects": 540,
+      "cves": 2945,
+      "cwe_known_positives": 4691,
+      "cwe_unknown_positives": 429,
+      "cwe_types": 122
+    },
+    "valid": {
+      "samples": 1688,
+      "labels": {
+        "1": 558,
+        "0": 1130
+      },
+      "projects": 68,
+      "cves": 476,
+      "cwe_known_positives": 506,
+      "cwe_unknown_positives": 52,
+      "cwe_types": 48
+    },
+    "test": {
+      "samples": 1494,
+      "labels": {
+        "0": 897,
+        "1": 597
+      },
+      "projects": 68,
+      "cves": 365,
+      "cwe_known_positives": 584,
+      "cwe_unknown_positives": 13,
+      "cwe_types": 46
+    }
+  },
+  "initial": {
+    "samples": 610,
+    "labels": {
+      "0": 354,
+      "1": 256
+    },
+    "projects": 182,
+    "cves": 488,
+    "cwe_known_positives": 233,
+    "cwe_unknown_positives": 23,
+    "cwe_types": 52
+  },
+  "unlabeled": {
+    "samples": 11599,
+    "labels": {
+      "1": 4864,
+      "0": 6735
+    },
+    "projects": 537,
+    "cves": 2918,
+    "cwe_known_positives": 4458,
+    "cwe_unknown_positives": 406,
+    "cwe_types": 122
+  },
+  "project_overlap": {
+    "train_valid": 0,
+    "train_test": 0,
+    "valid_test": 0
+  },
+  "commit_overlap": {
+    "train_valid": 0,
+    "train_test": 0,
+    "valid_test": 0
+  },
+  "cves_overlap": {
+    "train_valid": 0,
+    "train_test": 0,
+    "valid_test": 0
+  }
+}

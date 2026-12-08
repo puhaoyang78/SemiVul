@@ -1,0 +1,12 @@
+{
+  "shard": "train-00000-of-00001.parquet",
+  "rows": 25440,
+  "positive": 10998,
+  "known_commit_overlap": 7276,
+  "known_cve_overlap": 788,
+  "normalized_code_overlap": 3684,
+  "any_overlap": 7540,
+  "cleanvul_c_cpp_score1_to_4_pairs": 4619,
+  "cleanvul_pairs_with_known_cve": 461,
+  "external_inference_used": false
+}

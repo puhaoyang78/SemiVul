@@ -1,0 +1,58 @@
+{
+  "tiers": {
+    "1": {
+      "all": 10241,
+      "c_cpp": 372,
+      "structured_cve": 0,
+      "known_cve_including_message": 8,
+      "retained": 372
+    },
+    "2": {
+      "all": 8079,
+      "c_cpp": 1111,
+      "structured_cve": 0,
+      "known_cve_including_message": 40,
+      "retained": 1111
+    },
+    "3": {
+      "all": 1830,
+      "c_cpp": 69,
+      "structured_cve": 0,
+      "known_cve_including_message": 0,
+      "retained": 69
+    },
+    "4": {
+      "all": 6368,
+      "c_cpp": 3067,
+      "structured_cve": 0,
+      "known_cve_including_message": 413,
+      "retained": 3067
+    }
+  },
+  "split_pairs": {
+    "train": {
+      "1": 245,
+      "2": 1017,
+      "3": 61,
+      "4": 2456
+    },
+    "valid": {
+      "1": 8,
+      "2": 34,
+      "3": 2,
+      "4": 305
+    },
+    "test": {
+      "1": 119,
+      "2": 60,
+      "3": 6,
+      "4": 306
+    }
+  },
+  "overlap": {
+    "train_valid": {},
+    "train_test": {},
+    "valid_test": {}
+  },
+  "score_files": "hf_74b2fda1"
+}

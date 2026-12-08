@@ -1,0 +1,22 @@
+{
+  "devign": {
+    "positive_teacher_label_lift_seeds": 1,
+    "positive_interaction_seeds": {
+      "mcc": 1,
+      "f1": 1,
+      "roc_auc": 2,
+      "pr_auc": 2
+    },
+    "meets_gate": false
+  },
+  "reveal": {
+    "positive_teacher_label_lift_seeds": 1,
+    "positive_interaction_seeds": {
+      "mcc": 3,
+      "f1": 2,
+      "roc_auc": 3,
+      "pr_auc": 3
+    },
+    "meets_gate": false
+  }
+}
