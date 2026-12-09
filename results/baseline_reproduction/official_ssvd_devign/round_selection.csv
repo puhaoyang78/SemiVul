@@ -1,0 +1,4 @@
+round,mc_candidates,mc_passes,missing_prediction_class,pseudo_labels,student_updates
+1,8000,20,1,0,0
+2,8000,20,1,0,0
+3,8000,20,1,0,0

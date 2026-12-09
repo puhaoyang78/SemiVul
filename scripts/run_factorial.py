@@ -13,6 +13,7 @@ from transformers import AutoModelForSequenceClassification
 from scripts.run_icvul import CODEBERT, read_csv, write_csv, write_json
 from scripts.run_motivation import archive_vectors, confidence_data, recover_selection, representation_subset, score
 from src.data import DEVIGN, REVEAL, load_devign, load_reveal, nested_labels, split_devign, split_reveal
+from src.events import diverse_split
 from src.model import tokenize, train
 
 
@@ -26,6 +27,10 @@ def load_data(dataset, devign_path):
         return rows, split_reveal(rows, 42), len(rows)
     rows, raw_count = load_devign(devign_path)
     return rows, split_devign(rows, 42), raw_count
+
+
+def dataset_rows(dataset):
+    return diverse_split() if dataset == 'diversevul' else load_data(dataset, DEVIGN)[:2]
 
 
 def split_audit(rows, splits, raw_count, diagnostic):

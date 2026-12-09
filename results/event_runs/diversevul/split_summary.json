@@ -1,0 +1,34 @@
+{
+  "removed_normalized_duplicate_rows": 4411,
+  "overlaps": {
+    "train_valid": {
+      "cve": 0,
+      "commit": 0,
+      "code": 0
+    },
+    "train_test": {
+      "cve": 0,
+      "commit": 0,
+      "code": 0
+    },
+    "valid_test": {
+      "cve": 0,
+      "commit": 0,
+      "code": 0
+    }
+  },
+  "counts": {
+    "train": {
+      "1": 14690,
+      "0": 245844
+    },
+    "valid": {
+      "1": 1767,
+      "0": 31229
+    },
+    "test": {
+      "1": 1830,
+      "0": 30720
+    }
+  }
+}

@@ -1,0 +1,135 @@
+--- a/run.py
++++ b/run.py
+@@ -11,6 +11,7 @@
+ import csv
+ import numpy as np
+ import torch
++from torch.optim import AdamW
+ from torch.utils.data import DataLoader, Dataset, SequentialSampler, RandomSampler
+ from torch.utils.data.distributed import DistributedSampler
+ from sklearn.metrics import f1_score,precision_score,recall_score,accuracy_score
+@@ -18,17 +19,13 @@
+ 
+ import json
+ from scipy import spatial
+-try:
+-    from torch.utils.tensorboard import SummaryWriter
+-except:
+-    from tensorboardX import SummaryWriter
+ import warnings
+ warnings.filterwarnings("ignore")
+ from tqdm import tqdm, trange
+ import multiprocessing
+ from model import Model,Model_train_3
+ cpu_cont = multiprocessing.cpu_count()
+-from transformers import (WEIGHTS_NAME, AdamW, get_linear_schedule_with_warmup,
++from transformers import (WEIGHTS_NAME, get_linear_schedule_with_warmup,
+                           BertConfig, BertForMaskedLM, BertTokenizer,
+                           GPT2Config, GPT2LMHeadModel, GPT2Tokenizer,
+                           OpenAIGPTConfig, OpenAIGPTLMHeadModel, OpenAIGPTTokenizer,
+@@ -123,7 +120,7 @@
+         # choose the labeled samples randomly if First Fintune
+         if type == 'first_finetune':
+             random.shuffle(self.indexes_la)
+-            self.indexes_la = self.indexes_la[:round(len(self.indexes_la)*args.label_ratio)]
++            self.indexes_la = self.indexes_la
+             # write indexes of labeled samples to the txt
+             path = os.path.join(args.labels_file,'indexes_la.txt')
+             writeindex(path,self.indexes_la)
+@@ -352,9 +349,6 @@
+                         torch.save(model_to_save.state_dict(), output_dir)
+                         logger.info("Saving model checkpoint to %s", output_dir)
+         
+-        logger.info("Fintuned model on the test set:")
+-        evaluate(args,model,tokenizer,type='eval')
+-        evaluate(args,model,tokenizer,type='test')
+ 
+ def train_iterative(args, train_dataset, model, epoch_now = None):
+     """ Train the model """ 
+@@ -466,10 +460,10 @@
+         if i <0.5:
+             probs_rn.append(i)
+     probs_la = sorted(probs_la)
+-    prob_la = probs_la[round(0.20*len(probs_la))] 
++    prob_la = probs_la[min(len(probs_la)-1,round(0.20*len(probs_la)))] if probs_la else 1. 
+ 
+     probs_rn = sorted(probs_rn)
+-    prob_rn = probs_rn[round(0.80*len(probs_rn))] 
++    prob_rn = probs_rn[min(len(probs_rn)-1,round(0.80*len(probs_rn)))] if probs_rn else 0. 
+     print('prob_la',prob_la)
+     print('prob_rn',prob_rn)
+     return prob_la,prob_rn
+@@ -537,6 +531,12 @@
+     rec = recall_score(labels_1d, preds)
+     f1 = f1_score(labels_1d, preds)
+ 
++    if type == 'test':
++        with open(os.path.join(args.output_dir, 'test_predictions.csv'), 'w') as stream:
++            writer = csv.writer(stream)
++            writer.writerow(['source_row', 'label', 'probability'])
++            writer.writerows((example.idx, example.label, float(prob)) for example, prob in zip(eval_dataset.examples, logits_1d, strict=True))
++
+     print("acc:",acc)
+     print("pre:",pre)
+     print("rec:",rec)
+@@ -591,7 +591,7 @@
+     ratio = args.label_ratio*args.P_num / ((1-args.label_ratio)*args.P_num + args.N_num)
+ 
+     cnt_rp = round(cnt_rn * ratio)
+-    standard = logits_sort[cnt_rp]
++    standard = logits_sort[min(cnt_rp, len(logits_sort) - 1)] if logits_sort else float("inf")
+ 
+     for i in range(len(logits)):
+         if logits[i] >= standard:
+@@ -807,7 +807,7 @@
+         logger.info("select RN samples")
+         checkpoint_prefix = 'checkpoint-best-acc/model.bin'
+         output_dir = os.path.join(args.output_dir, '{}'.format(checkpoint_prefix))  
+-        model.load_state_dict(torch.load(output_dir))                  
++        model.load_state_dict(torch.load(output_dir, map_location=args.device, weights_only=True))                  
+         model.to(args.device)
+ 
+         # load the labeled train dataset, indexes of labeled data 
+@@ -848,7 +848,7 @@
+ 
+         checkpoint_prefix = 'checkpoint-best-acc/model.bin'
+         output_dir = os.path.join(args.output_dir, '{}'.format(checkpoint_prefix))  
+-        model.load_state_dict(torch.load(output_dir))                  
++        model.load_state_dict(torch.load(output_dir, map_location=args.device, weights_only=True))                  
+         model.to(args.device)
+ 
+         # load the labeled train dataset, indexes of labeled samples, indexes of RN samples
+@@ -889,7 +889,6 @@
+             # test the iterative finetuned model on the test dataset
+             logger.info("Fintuned model on the test set:")
+             evaluate(args,model,tokenizer,type='eval')
+-            evaluate(args,model,tokenizer,type='test')
+ 
+         file_la = 'indexes_la_last.txt'
+         file_rn = 'indexes_rn_last.txt'
+@@ -930,13 +929,12 @@
+ 
+         checkpoint_prefix = 'model.bin'
+         output_dir = os.path.join(args.output_dir, '{}'.format(checkpoint_prefix))  
+-        model.load_state_dict(torch.load(output_dir))                  
++        model.load_state_dict(torch.load(output_dir, map_location=args.device, weights_only=True))                  
+         model.to(args.device)
+         evaluate(args,model,tokenizer,type='test')
+ 
+ 
+ if __name__ == "__main__":
+ 
+-    os.environ["CUDA_VISIBLE_DEVICES"] = "0"
+     main()
+ 
+--- a/model.py
++++ b/model.py
+@@ -23,7 +23,7 @@
+         cls_last = outputs.hidden_states[-1][:,0,:]
+ 
+         cls = cls_first + cls_last
+-        cls = cls.squeeze()
++        
+         logits=self.fc(cls)
+         prob=torch.sigmoid(logits)
+         prob = prob.reshape(prob.shape[0],-1)

@@ -1,0 +1,22 @@
+{
+  "dataset": "baselines/PILOT/dataset/Reveal.zip",
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "train_total": 18187,
+  "published_positive_count": 1760,
+  "visible_positive": 528,
+  "visible_negative": 0,
+  "seed": 123456,
+  "positive_label_ratio": 0.3,
+  "block_size_requested": 512,
+  "block_size_actual": 510,
+  "batch_size": 32,
+  "eval_batch_size": 64,
+  "learning_rate": 2e-05,
+  "epochs": {
+    "initial": 1,
+    "reliable_negative": 1,
+    "progressive": 2,
+    "mixed": 1
+  },
+  "compatibility": "compatibility.patch"
+}

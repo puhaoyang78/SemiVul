@@ -1,0 +1,290 @@
+{
+  "pilot_release_reveal": {
+    "conflicting_texts": 2240,
+    "splits": {
+      "train": {
+        "label_count": {
+          "0": 16427,
+          "1": 1760
+        },
+        "label_count_conflicting_text": {
+          "0": 1826,
+          "1": 1760
+        },
+        "same_text_in_train": {
+          "0": 16427,
+          "1": 1760
+        },
+        "same_group_in_train": {
+          "0": 16427,
+          "1": 1760
+        }
+      },
+      "valid": {
+        "label_count": {
+          "0": 2037,
+          "1": 236
+        },
+        "label_count_conflicting_text": {
+          "1": 236,
+          "0": 231
+        },
+        "same_text_in_train": {
+          "1": 192,
+          "0": 181
+        },
+        "same_group_in_train": {
+          "0": 2025,
+          "1": 235
+        }
+      },
+      "test": {
+        "label_count": {
+          "0": 2030,
+          "1": 244
+        },
+        "label_count_conflicting_text": {
+          "1": 244,
+          "0": 183
+        },
+        "same_text_in_train": {
+          "1": 196,
+          "0": 141
+        },
+        "same_group_in_train": {
+          "0": 2016,
+          "1": 244
+        }
+      }
+    },
+    "assignment_additions_by_reference_class": [
+      {
+        "0": {
+          "0": 5044,
+          "1": 61
+        },
+        "1": {
+          "1": 528
+        }
+      },
+      {
+        "0": {
+          "0": 3196,
+          "1": 59
+        },
+        "1": {
+          "0": 86,
+          "1": 13
+        }
+      },
+      {
+        "0": {
+          "0": 1350,
+          "1": 31
+        },
+        "1": {
+          "0": 33,
+          "1": 9
+        }
+      }
+    ],
+    "distance": {
+      "true_positive_labels": 528,
+      "pseudo_negative_reference_counts": {
+        "0": 5044,
+        "1": 61
+      },
+      "pseudo_positive_reference_counts": {},
+      "wrong_negatives_with_correct_negative_twin": 51,
+      "pseudo_label_overlap": 0
+    },
+    "final": {
+      "true_positive_labels": 528,
+      "pseudo_negative_reference_counts": {
+        "0": 9590,
+        "1": 151
+      },
+      "pseudo_positive_reference_counts": {
+        "0": 119,
+        "1": 22
+      },
+      "wrong_negatives_with_correct_negative_twin": 125,
+      "pseudo_label_overlap": 0
+    },
+    "native_test_at_0.5": {
+      "accuracy": 0.7867194371152155,
+      "mcc": 0.2911223624732944,
+      "f1": 0.37094682230869,
+      "precision": 0.2713472485768501,
+      "recall": 0.5860655737704918,
+      "confusion_matrix": [
+        [
+          1646,
+          384
+        ],
+        [
+          101,
+          143
+        ]
+      ],
+      "pr_auc": 0.2869392884415432,
+      "roc_auc": 0.802587216344989
+    },
+    "native_test_without_train_text_copy_at_0.5": {
+      "samples": 1937,
+      "positive": 48,
+      "accuracy": 0.8373773877129582,
+      "mcc": 0.1941269450004769,
+      "f1": 0.16,
+      "precision": 0.09174311926605505,
+      "recall": 0.625,
+      "confusion_matrix": [
+        [
+          1592,
+          297
+        ],
+        [
+          18,
+          30
+        ]
+      ],
+      "pr_auc": 0.14254543866301897,
+      "roc_auc": 0.8562676460208223
+    }
+  },
+  "reveal": {
+    "conflicting_texts": 351,
+    "splits": {
+      "train": {
+        "label_count": {
+          "0": 14801,
+          "1": 1583
+        },
+        "label_count_conflicting_text": {
+          "0": 251,
+          "1": 258
+        },
+        "same_text_in_train": {
+          "0": 14801,
+          "1": 1583
+        },
+        "same_group_in_train": {
+          "0": 14801,
+          "1": 1583
+        }
+      },
+      "valid": {
+        "label_count": {
+          "0": 1626,
+          "1": 177
+        },
+        "label_count_conflicting_text": {
+          "1": 23,
+          "0": 38
+        },
+        "same_text_in_train": {
+          "0": 25,
+          "1": 14
+        },
+        "same_group_in_train": {
+          "0": 1621,
+          "1": 173
+        }
+      },
+      "test": {
+        "label_count": {
+          "0": 4067,
+          "1": 480
+        },
+        "label_count_conflicting_text": {
+          "1": 70,
+          "0": 62
+        },
+        "same_text_in_train": {
+          "1": 51,
+          "0": 47
+        },
+        "same_group_in_train": {
+          "0": 4042,
+          "1": 475
+        }
+      }
+    }
+  },
+  "devign": {
+    "conflicting_texts": 0,
+    "splits": {
+      "train": {
+        "label_count": {
+          "0": 10627,
+          "1": 8950
+        },
+        "label_count_conflicting_text": {},
+        "same_text_in_train": {
+          "0": 10627,
+          "1": 8950
+        },
+        "same_group_in_train": {
+          "0": 10627,
+          "1": 8950
+        }
+      },
+      "valid": {
+        "label_count": {
+          "1": 1119,
+          "0": 1328
+        },
+        "label_count_conflicting_text": {},
+        "same_text_in_train": {},
+        "same_group_in_train": {}
+      },
+      "test": {
+        "label_count": {
+          "1": 1119,
+          "0": 1328
+        },
+        "label_count_conflicting_text": {},
+        "same_text_in_train": {},
+        "same_group_in_train": {}
+      }
+    }
+  },
+  "diversevul": {
+    "conflicting_texts": 0,
+    "splits": {
+      "train": {
+        "label_count": {
+          "1": 14690,
+          "0": 245844
+        },
+        "label_count_conflicting_text": {},
+        "same_text_in_train": {
+          "1": 14690,
+          "0": 245844
+        },
+        "same_group_in_train": {
+          "1": 14690,
+          "0": 245844
+        }
+      },
+      "valid": {
+        "label_count": {
+          "1": 1767,
+          "0": 31229
+        },
+        "label_count_conflicting_text": {},
+        "same_text_in_train": {},
+        "same_group_in_train": {}
+      },
+      "test": {
+        "label_count": {
+          "1": 1830,
+          "0": 30720
+        },
+        "label_count_conflicting_text": {},
+        "same_text_in_train": {},
+        "same_group_in_train": {}
+      }
+    }
+  }
+}

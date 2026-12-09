@@ -49,7 +49,7 @@ def representation_subset(rows, inputs, splits):
 
 def score(model, tokenizer, inputs, rows, splits, config, device, out, name):
     valid, test = splits['valid'], splits['test']
-    scores = predict(model, tokenizer, inputs, valid + test, EVAL_BATCH, device, config['bf16'])
+    scores = predict(model, tokenizer, inputs, valid + test, config.get('eval_batch_size', EVAL_BATCH), device, config['bf16'])
     result = evaluate_valid_test(rows, valid, test, scores)
     write_csv(out / f'{name}_predictions.csv', ('split', 'source_row', 'label', 'probability'),
               ((split, rows[i].source_row, rows[i].label, p)

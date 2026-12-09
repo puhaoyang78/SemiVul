@@ -1,0 +1,39 @@
+{
+  "dataset": "diversevul",
+  "seed": 123456,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "bf16": true,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "steps": 256,
+  "warmup_steps": 26,
+  "binary_bce": true,
+  "length_buckets": true,
+  "rounds": 3,
+  "panel_size": 2048,
+  "mc_passes": 20,
+  "confidence": 0.7,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "percent": 10,
+  "teacher_steps": 2443,
+  "pilot_warm_steps": 2443,
+  "visible_pn": {
+    "0": 24584,
+    "1": 1469
+  },
+  "visible_pu": {
+    "0": 0,
+    "1": 1469
+  },
+  "archived_teacher": "results/review_runs/diversevul_seed123456/teacher_BCE",
+  "ssvd_teacher_learning_rate": 5e-05,
+  "ssvd_teacher_weight_decay": 1e-08,
+  "ssvd_pseudo_batch": 26,
+  "ssvd_real_batch": 6,
+  "ssvd_student_schedule": "constant",
+  "ssvd_updates": "one per selected-pool traversal"
+}

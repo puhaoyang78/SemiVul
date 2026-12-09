@@ -1,6 +1,10 @@
 # SemiVul
 
-SemiVul 用 CodeBERT 研究低标注漏洞检测。当前实验检验未标记数据的类别比例与规模怎样影响自训练，以及 CleanVul 的弱标签在直接使用和重新标注时各有什么学习价值。实验协议、结果表和图见 [动机实验结果](results/README.md)。
+SemiVul 用 CodeBERT 研究低标注漏洞检测。实验协议、结果表和图见 [实验结果](results/README.md)。
+
+## 半监督基线复现
+
+PILOT、SSVD 和标准自训练的统一实验使用 ReVeal、Devign、DiverseVul、512 token 和种子 42、1234、123456。仓库提供原生复现配置、统一实验的逐种子指标、逐轮伪标签汇总和共同错误样本编号。训练入口复用已有数据文件和 10% BCE 教师。DiverseVul 的固定划分随仓库发布，教师权重、完整预测和候选池日志保存在本地实验目录。 [运行命令和结果](results/README.md#pilot-与-ssvd-基线复现) · [官方源码版本](baselines/README.md)
 
 ## 未标记数据分布与弱标签
 

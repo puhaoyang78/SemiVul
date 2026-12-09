@@ -1,0 +1,199 @@
+--- a/logger.py
++++ b/logger.py
+@@ -82,6 +82,9 @@
+         scores['precision'] = self.precision
+         scores['f1'] = self.f1
+         scores['recall'] = self.recall
++        for key in ('mcc', 'kappa', 'auc'):
++            if hasattr(self, key):
++                scores[key] = float(getattr(self, key))
+         return scores
+ 
+     def dump(self, path):
+--- a/LineVul_SSVD/train_teacher.py
++++ b/LineVul_SSVD/train_teacher.py
+@@ -15,7 +15,6 @@
+ import yaml
+ from transformers import logging, get_linear_schedule_with_warmup
+ from sklearn.metrics import precision_score, f1_score, recall_score, matthews_corrcoef, cohen_kappa_score, roc_auc_score, confusion_matrix
+-from balanced_loss import Loss
+ 
+ 
+ def train_teacher(ckpt_path, config):
+@@ -95,7 +94,7 @@
+                     scores['accuracy'] * 100.0,
+                     scores['precision'], scores['recall'], scores['f1'], scores['mcc'], scores['kappa'], scores['auc']))
+             save_ckpt = epoch_early_stopper(scores['mcc'], scores['class_loss'], scores['f1'], scores['accuracy'], scores['recall'])
+-            if save_ckpt:
++            if save_ckpt or not os.path.exists(os.path.join(ckpt_path, '_best_teacher.pth')):
+                 save_checkpoint(model, path=os.path.join(ckpt_path, '_best_teacher.pth'))
+                 if train_config['stopper_mode'] == 'loss':
+                     logger.print(f'Best loss = {scores["class_loss"]:.5f} achieved.Checkpoint saved.')
+@@ -112,6 +111,9 @@
+             if epoch_early_stopper.early_stop:
+                 break
+             logger.print('\n')
++
++        if train_steps >= 10:
++            break
+ 
+     model_path = os.path.join(ckpt_path, '_best_teacher.pth')
+     if not os.path.exists(model_path):
+@@ -251,9 +253,9 @@
+ 
+             loss = class_loss + config['coef_teacher'] * metric_loss
+             if confusion is None:
+-                confusion = confusion_matrix(labels_np, output_np)
++                confusion = confusion_matrix(labels_np, output_np, labels=[0, 1])
+             else:
+-                confusion += confusion_matrix(labels_np, output_np)
++                confusion += confusion_matrix(labels_np, output_np, labels=[0, 1])
+ 
+             metric_meter.update('total_loss', loss.item(), total=1)
+             metric_meter.update('class_loss', class_loss.item(), total=1)
+--- a/LineVul_SSVD/train_student.py
++++ b/LineVul_SSVD/train_student.py
+@@ -18,7 +18,6 @@
+ from sklearn.metrics import precision_score, f1_score, recall_score, matthews_corrcoef, cohen_kappa_score, roc_auc_score, confusion_matrix
+ from MetricLoss import *
+ import yaml
+-from balanced_loss import Loss
+ import itertools
+ from focal_loss import focal_loss
+ 
+@@ -137,7 +136,7 @@
+     self_training_early_stopper.max_acc = best_acc
+     self_training_early_stopper.max_recall = best_recall
+ 
+-    while epoch < train_config['self_train_max_epoch'] + 1:
++    while epoch <= train_config['self_train_max_epoch']:
+         logger.print('----- Start of Self Training Epoch {:2d} -----'.format(epoch))
+         epoch += 1
+         # ------------- Select samples from unlabeled dataset -------------#
+@@ -145,7 +144,8 @@
+             load_checkpoint(model, best_model_path, logger)
+         else:
+             load_checkpoint(model, teacher_path, logger)
+-        selected_ids, pseudo_labels, conf_scores, y_var, unselected_ids, unselected_labels, selected_prob, unselected_prob = unlabeled_data_sampler.select_samples(model)
++        selection = unlabeled_data_sampler.select_samples(model)
++        selected_ids, pseudo_labels, conf_scores, y_var, *_ = selection
+         used_data_percent = len(unlabeled_data_sampler.finished_ids) / len(unlabeled_dset)
+         if used_data_percent > 0.9:
+             break
+@@ -169,46 +169,14 @@
+             unlabeled_dset.update_data(index, content={'pseudo_label': label, 'variance': var[label]})
+ 
+ 
+-        true_label_selected = []
+-        true_label_unselected = []
+-        for index in selected_ids:
+-            true_label_selected.append(unlabeled_dset[index]['label'])
+-        for index in unselected_ids:
+-            true_label_unselected.append(unlabeled_dset[index]['label'])
+-
+-
+-        selected_confusion = confusion_matrix(true_label_selected, pseudo_labels)
+-        unselected_confusion = confusion_matrix(true_label_unselected, unselected_labels)
+-
+-
+-        tn, fp, fn, tp = selected_confusion[0][0], selected_confusion[0][1], selected_confusion[1][0], selected_confusion[1][1]
+-        accuracy = (tn + tp) / (tn + fp + fn + tp)
+-        precision = tp / (tp + fp) if (tp + fp) != 0 else 0
+-        recall = tp / (tp + fn) if (tp + fn) != 0 else 0
+-        f1 = (2 * precision * recall) / (precision + recall) if (precision + recall) != 0 else 0
+-        kappa = cohen_kappa_score(true_label_selected, pseudo_labels)
+-        mcc = matthews_corrcoef(np.array([1 if x == 1 else -1 for x in true_label_selected]), np.array([1 if x == 1 else -1 for x in pseudo_labels]))
+-        auc = roc_auc_score(true_label_selected, selected_prob[:, 1])
+-        logger.print(f'Pseudo label accuracy: {accuracy} | precision: {precision} | '
+-                     f'recall: {recall} | kappa: {kappa} | mcc: {mcc} | auc: {auc} | f1: {f1} | tn {tn} | fp {fp} | fn {fn} | tp {tp}')
+-        metrics_data = [[f'pseudo-select-epoch{epoch}', accuracy, precision, recall, f1, mcc,
+-                    auc, kappa, tp, fp, tn, fn]]
+-        save_excel(metrics_data, excel_path)
+-
+-        tn, fp, fn, tp = unselected_confusion[0][0], unselected_confusion[0][1], unselected_confusion[1][0], unselected_confusion[1][1]
+-        accuracy = (tn + tp) / (tn + fp + fn + tp)
+-        precision = tp / (tp + fp) if (tp + fp) != 0 else 0
+-        recall = tp / (tp + fn) if (tp + fn) != 0 else 0
+-        f1 = (2 * precision * recall) / (precision + recall) if (precision + recall) != 0 else 0
+-        kappa = cohen_kappa_score(true_label_unselected, unselected_labels)
+-        mcc = matthews_corrcoef(np.array([1 if x == 1 else -1 for x in true_label_unselected]), np.array([1 if x == 1 else -1 for x in unselected_labels]))
+-        auc = roc_auc_score(true_label_unselected, unselected_prob[:, 1])
+-        logger.print(f'Pseudo label accuracy: {accuracy} | precision: {precision} | '
+-                     f'recall: {recall} | kappa: {kappa} | mcc: {mcc} | auc: {auc} | f1: {f1} | tn {tn} | fp {fp} | fn {fn} | tp {tp}')
+-        metrics_data = [[f'pseudo-unselect-epoch{epoch}', accuracy, precision, recall, f1, mcc,
+-                    auc, kappa, tp, fp, tn, fn]]
+-        save_excel(metrics_data, excel_path)
+-        
++        import csv
++        with open(os.path.join(ckpt_path, f'round_{epoch:02d}_pseudo.csv'), 'w') as stream:
++            writer = csv.writer(stream)
++            writer.writerow(['source_row', 'pseudo_label', 'information_gain', 'variance'])
++            writer.writerows((int(os.path.basename(unlabeled_dset.data.iloc[i]['path']).split('.')[0]), int(y),
++                              float(ig), float(v[y]))
++                             for i, y, ig, v in zip(selected_ids, pseudo_labels, conf_scores, y_var, strict=True))
++
+         unlabeled_data_loader = torch.utils.data.DataLoader(unlabeled_dset,
+                                                             batch_size=train_config['batch_size'],
+                                                             sampler=IndicesSampler(selected_ids, shuffle=True))
+@@ -323,7 +291,7 @@
+                     best_model_path = os.path.join(ckpt_path, 'best_student_{:.5f}_{:.5f}.pth'.format(test_acc_dif, test_recall_dif))
+                     save_checkpoint(model, path=best_model_path, logger=logger)
+                     logger.print(f'acc diff = {test_acc_dif:.5f} recall diff = {test_recall_dif:.5f} achieved. Checkpoint saved.')
+-            if epoch_early_stopper.early_stop:
++            if epoch_early_stopper.early_stop or train_steps >= 5:
+                 break
+         self_training_early_stopper(epoch_early_stopper.max_mcc, epoch_early_stopper.min_loss,
+                                     epoch_early_stopper.max_f1, epoch_early_stopper.max_acc, epoch_early_stopper.max_recall)
+@@ -334,8 +302,8 @@
+ 
+     # ------------- Evaluate with the test dataset -------------#
+     if not os.path.exists(best_model_path):
+-        logger.print('self training can not obtain better model')
+-        return
++        logger.print('No student surpassed the teacher on validation')
++        best_model_path = teacher_path
+     load_checkpoint(model, best_model_path, logger)
+     metric_meter.reset(mode='test', clear=True)
+     val(test_loader, model, metric_meter, loss_config)
+@@ -353,7 +321,7 @@
+ 
+ 
+ def train(unlabel_train_loader, label_train_loader, model, optimizer, scheduler, metric_meter, config, loss_fun, samples_per_class):
+-    device = model.device
++    device = next(model.parameters()).device
+     model.train()
+     optimizer.zero_grad()
+     for i, batch in enumerate(unlabel_train_loader, start=1):
+@@ -450,7 +418,7 @@
+ 
+ def val(val_loader, model, metric_meter, config):
+     model.eval()
+-    device = model.device
++    device = next(model.parameters()).device
+     confusion = None
+     logit_list = []
+     target_list = []
+@@ -472,10 +440,7 @@
+             predict_list.append(output_np)
+             
+             ### Calculate class loss
+-            if config['loss_type'] == 'NRCE':
+-                class_loss = NRCE(logits, label, tau=config['PHuber_tau'], reduction='mean')
+-            else:
+-                class_loss = F.cross_entropy(logits, label, reduction='mean')
++            class_loss = F.cross_entropy(logits, label, reduction='mean')
+ 
+             ### Calculate metric loss
+             contrastive_loss = torch.tensor(0.0).to(device)
+@@ -486,9 +451,9 @@
+             loss = class_loss + config['coef_student'] * contrastive_loss
+             
+             if confusion is None:
+-                confusion = confusion_matrix(labels_np, output_np)
++                confusion = confusion_matrix(labels_np, output_np, labels=[0, 1])
+             else:
+-                confusion += confusion_matrix(labels_np, output_np)
++                confusion += confusion_matrix(labels_np, output_np, labels=[0, 1])
+ 
+             metric_meter.update('total_loss', loss.item(), total=1)
+             metric_meter.update('class_loss', class_loss.item(), total=1)

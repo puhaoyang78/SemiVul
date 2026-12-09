@@ -1,0 +1,43 @@
+{
+  "teacher_checkpoint": "results/baseline_reproduction/official_ssvd_devign/best_teacher.pth",
+  "final_checkpoint": "results/baseline_reproduction/official_ssvd_devign/best_teacher.pth",
+  "same_checkpoint": true,
+  "teacher_test_at_0.5": {
+    "accuracy": 0.5427053534940743,
+    "mcc": 0.0,
+    "f1": 0.0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "confusion_matrix": [
+      [
+        2656,
+        0
+      ],
+      [
+        2238,
+        0
+      ]
+    ],
+    "pr_auc": 0.4624709965208096,
+    "roc_auc": 0.5145189504667463
+  },
+  "final_test_at_0.5": {
+    "accuracy": 0.5427053534940743,
+    "mcc": 0.0,
+    "f1": 0.0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "confusion_matrix": [
+      [
+        2656,
+        0
+      ],
+      [
+        2238,
+        0
+      ]
+    ],
+    "pr_auc": 0.4624709965208096,
+    "roc_auc": 0.5145189504667463
+  }
+}
