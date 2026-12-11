@@ -1,0 +1,54 @@
+{
+  "dataset": "devign",
+  "percent": 5,
+  "seed": 42,
+  "prior": 0.45714285714285713,
+  "visible_labels": {
+    "0": 532,
+    "1": 448
+  },
+  "unlabeled_pool": 18597,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "bf16": true,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "steps": 359,
+  "warmup_steps": 36,
+  "pnu_mode": "nnnu",
+  "rank_weight": 0.5,
+  "supervised_rank_fraction": 0.5,
+  "positive_batch": 8,
+  "negative_batch": 8,
+  "unlabeled_batch": 16,
+  "objectives": {
+    "pn": [
+      "pn",
+      "none"
+    ],
+    "pn_rank": [
+      "pn",
+      "supervised"
+    ],
+    "pn_u_rank": [
+      "pn",
+      "semisupervised"
+    ],
+    "pnu": [
+      "pnu",
+      "none"
+    ],
+    "pnu_rank": [
+      "pnu",
+      "supervised"
+    ],
+    "pnu_dual": [
+      "pnu",
+      "semisupervised"
+    ]
+  }
+}

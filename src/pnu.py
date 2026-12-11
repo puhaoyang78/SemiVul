@@ -22,6 +22,17 @@ def bce_risks(positive, negative, unlabeled, prior):
     return risks
 
 
+def ranking_risks(positive, negative, unlabeled):
+    """Mean symmetric losses with a higher score preferred on the left."""
+    pn = torch.sigmoid(negative[None, :] - positive[:, None]).mean()
+    risks = {'rank_pn': pn}
+    if unlabeled.numel():
+        pu = torch.sigmoid(unlabeled[None, :] - positive[:, None]).mean()
+        un = torch.sigmoid(negative[None, :] - unlabeled[:, None]).mean()
+        risks.update(rank_pu=pu, rank_un=un, rank_semisupervised=.5 * pn + .5 * (pu + un - .5))
+    return risks
+
+
 def sample_schedule(ids, batch, steps, seed):
     rng = np.random.default_rng(seed)
     draws = batch * steps
@@ -29,13 +40,19 @@ def sample_schedule(ids, batch, steps, seed):
     return order[:draws].reshape(steps, batch)
 
 
-def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None):
+def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None,
+               ranking=None):
     seed, steps, batch = (config[key] for key in ('seed', 'steps', 'batch_size'))
     if mode not in ('pn', 'nnpu', 'nnnu') or batch % 4:
         raise ValueError('Risk batches require PN, nnPU or nnNU and a multiple of four samples')
     positives = sorted(i for i, y in labeled.items() if y == 1)
     negatives = sorted(i for i, y in labeled.items() if y == 0)
-    if not positives or not negatives or (mode != 'pn' and not pool):
+    # The 'none' objective still uses the matched P/N/U batch.
+    matched = ranking is not None
+    if ranking not in (None, 'none', 'supervised', 'semisupervised') or (matched and pseudo_labels is not None):
+        raise ValueError('Matched ranking requires a supported objective and no pseudo-labels')
+    uses_u_batch = mode != 'pn' or matched
+    if not positives or not negatives or (uses_u_batch and not pool):
         raise ValueError('Non-empty required risk sample sources must be provided')
     prior = len(positives) / len(labeled)
     joint = pseudo_labels is not None
@@ -46,10 +63,10 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     risk_batch = batch - pseudo_batch
     if not 0 <= pseudo_batch < batch or risk_batch % 4:
         raise ValueError('Joint sampling must leave a positive PNU batch divisible by four')
-    each = risk_batch // (2 if mode == 'pn' else 4)
+    each = risk_batch // (4 if uses_u_batch else 2)
     p = sample_schedule(positives, each, steps, seed)
     n = sample_schedule(negatives, each, steps, seed + 1)
-    u = (sample_schedule(pool, risk_batch // 2, steps, seed + 2) if mode != 'pn'
+    u = (sample_schedule(pool, risk_batch // 2, steps, seed + 2) if uses_u_batch
          else np.empty((steps, 0), dtype=int))
     q = (sample_schedule(sorted(pseudo_labels), pseudo_batch, steps, seed + 3) if pseudo_batch
          else np.empty((steps, 0), dtype=int))
@@ -75,8 +92,14 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         output = model(**batch).logits.float()
         logit = output[:, 1] - output[:, 0]
         with torch.autocast(device.type, enabled=False):
-            risks = bce_risks(logit[:each], logit[each:2 * each], logit[2 * each:risk_batch], prior)
+            positive, negative, unlabeled = logit[:each], logit[each:2 * each], logit[2 * each:risk_batch]
+            risks = bce_risks(positive, negative, unlabeled if mode != 'pn' else unlabeled[:0], prior)
             loss = risks['pn'] if mode == 'pn' else .5 * (risks['pn'] + risks[mode])
+            if ranking in ('supervised', 'semisupervised'):
+                semi = ranking == 'semisupervised'
+                risks.update(ranking_risks(positive, negative, unlabeled if semi else unlabeled[:0]))
+                rank = risks['rank_semisupervised'] if semi else risks['rank_pn']
+                loss = loss + config['rank_weight'] * rank
             if joint:
                 pseudo_loss = (F.binary_cross_entropy_with_logits(logit[risk_batch:], targets)
                                if targets is not None else loss.new_zeros(()))
@@ -91,6 +114,10 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     header = ('loss', 'pn') if mode == 'pn' else ('loss', 'pn', 'nnpu', 'nnnu', 'pu_correction', 'nu_correction')
     if joint:
         header += ('pnu_loss', 'pseudo_loss')
+    if ranking in ('supervised', 'semisupervised'):
+        header += ('rank_pn',)
+        if ranking == 'semisupervised':
+            header += ('rank_pu', 'rank_un', 'rank_semisupervised')
     if len(per_step) != steps or not np.isfinite(per_step).all():
         raise RuntimeError(f'Incomplete or non-finite risk trace in {name}')
     counts = {'positive': p.size, 'negative': n.size, 'unlabeled': u.size}

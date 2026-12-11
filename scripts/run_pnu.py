@@ -45,13 +45,14 @@ def original_data(dataset):
     return rows, splits, {5: half, 10: full}
 
 
-def risk_checkpoint(checkpoint, start, tokenizer, inputs, labeled, pool, mode, config, device, *, pseudo_labels=None):
+def risk_checkpoint(checkpoint, start, tokenizer, inputs, labeled, pool, mode, config, device, *, pseudo_labels=None,
+                    ranking=None):
     trace = checkpoint.with_name(checkpoint.name + '_risks.csv')
     usage = checkpoint.with_name(checkpoint.name + '_usage.json')
     if checkpoint.is_dir() and trace.is_file() and usage.is_file():
         return None
     model, header, risks, report = train_risk(start, tokenizer, inputs, labeled, pool, mode, config, device,
-                                            checkpoint.name, pseudo_labels=pseudo_labels)
+                                            checkpoint.name, pseudo_labels=pseudo_labels, ranking=ranking)
     write_csv(trace, ('update', *header), ((i, *values) for i, values in enumerate(risks, 1)))
     write_json(usage, report)
     save(model, checkpoint)
