@@ -8,6 +8,7 @@ from src.data import DATA_ROOT, Function, ICVUL, load_icvul
 
 
 DIVERSEVUL = DATA_ROOT / 'diversevul/diversevul_20230702.json'
+BIGVUL = DATA_ROOT / 'bigvul/MSR_data_cleaned.csv'
 DIVERSE_METADATA = DIVERSEVUL.with_name('diversevul_20230702_metadata.json')
 DIVERSE_SPLIT = Path('results/event_runs/diversevul')
 CVE_PATTERN = re.compile(r'\bCVE-\d{4}-\d{4,}\b', re.IGNORECASE)
@@ -25,7 +26,35 @@ def event_keys(row, field):
     return (row.commit,) if row.commit else ()
 
 
+def load_bigvul(path=BIGVUL):
+    csv.field_size_limit(128 * 1024 * 1024)
+    rows = []
+    raw_labels = Counter()
+    empty = Counter()
+    languages = Counter()
+    with path.open(encoding='utf-8-sig', newline='') as stream:
+        for number, record in enumerate(csv.DictReader(stream), 1):
+            label = int(record['vul'])
+            if label not in (0, 1):
+                raise ValueError(f'Invalid BigVul label at record {number}')
+            raw_labels[label] += 1
+            code = (record['func_before'] or '').strip()
+            if not code:
+                empty[label] += 1
+                continue
+            commit = (record['commit_id'] or '').strip().lower()
+            cwes = tuple(sorted(set(CWE_PATTERN.findall((record['CWE ID'] or '').upper()))))
+            rows.append(Function(number, code, label, (record['project'] or '').strip(),
+                                 commit if COMMIT_PATTERN.fullmatch(commit) else '', cwes,
+                                 attached_cves((record['CVE ID'],))))
+            languages[(record['lang'] or '').strip()] += 1
+    return rows, {'raw_labels': dict(raw_labels), 'empty_function_labels': dict(empty),
+                  'languages': dict(languages), 'cve_source': 'CSV CVE ID', 'cwe_source': 'CSV CWE ID'}
+
+
 def load_event_data(dataset):
+    if dataset == 'bigvul':
+        return load_bigvul()
     if dataset == 'icvul':
         rows, counts = load_icvul(ICVUL)
         rows = [Function(r.source_row, r.code, r.label, r.project, r.commit, (), attached_cves(r.cves)) for r in rows]

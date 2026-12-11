@@ -17,6 +17,7 @@ from scripts.run_icvul import CODEBERT, read_csv, write_csv, write_json
 from scripts.run_motivation import score
 from src.evaluation import evaluate
 from src.model import predict, tokenize, train
+from src.selection import confidence_selection
 from src.semisupervised import PilotModel, SSVDModel, pilot_distances, ssvd_mc, ssvd_select, train_ssvd
 
 
@@ -133,10 +134,7 @@ def confidence_or_ssvd(name, out, start, source, tokenizer, inputs, labeled, poo
                 best = validation
         elif name == 'standard':
             probability = predict(model, tokenizer, inputs, panel, cfg['eval_batch_size'], device, cfg['bf16'])
-            prediction = probability >= 0.5
-            signal = np.maximum(probability, 1 - probability)
-            chosen = np.flatnonzero(signal >= cfg['confidence'])
-            chosen = chosen[np.argsort(-signal[chosen], kind='stable')[:len(panel) // 4]]
+            prediction, signal, chosen = confidence_selection(probability, cfg['confidence'], len(panel) // 4)
             del model
             model = train(start, tokenizer, inputs, labeled, step_config, device, str(stage),
                           pseudo_labels={panel[j]: int(prediction[j]) for j in chosen})

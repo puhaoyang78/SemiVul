@@ -32,24 +32,31 @@ def supervised_contrastive_loss(vectors, labels, temperature):
 
 
 def train(model_path, tokenizer, inputs, labels, config, device, run_name, *, checkpoints=None, pseudo_labels=None,
-          pseudo_weights=None, model_class=AutoModelForSequenceClassification, model_options=None):
+          pseudo_weights=None, model_class=AutoModelForSequenceClassification, model_options=None, cwe_targets=None,
+          pseudo_order=None):
     seed = config['seed']
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-    model = model_class.from_pretrained(model_path, num_labels=2, local_files_only=True, **(model_options or {}))
+    options = {'num_labels': 2, **(model_options or {})}
+    model = model_class.from_pretrained(model_path, local_files_only=True, **options)
     model.to(device).train()
     ids = sorted(labels)
+    if pseudo_order is not None and (not pseudo_labels or len(pseudo_order) != len(pseudo_labels)
+                                     or set(pseudo_order) != pseudo_labels.keys()):
+        raise ValueError('Explicit pseudo-label order must list all assigned rows once')
     if pseudo_labels:
         if labels.keys() & pseudo_labels.keys():
             raise ValueError('Real and pseudo label sets overlap')
         # Equal-size arms use the same sampler positions for real and pseudo data.
-        ids.extend(sorted(pseudo_labels))
+        ids.extend(sorted(pseudo_labels) if pseudo_order is None else pseudo_order)
         labels = labels | pseudo_labels
     if pseudo_weights is not None:
         if (not pseudo_labels or pseudo_weights.keys() != pseudo_labels.keys() or not config.get('binary_bce')
                 or any(not np.isfinite(w) or w <= 0 for w in pseudo_weights.values())):
             raise ValueError('Positive finite weights are required for exactly the BCE pseudo-labels')
+    if cwe_targets is not None and (pseudo_labels or cwe_targets.keys() != labels.keys()):
+        raise ValueError('CWE targets are required for exactly the human-labeled rows')
     generator = torch.Generator().manual_seed(seed)
     steps = config['steps']
     batch_size = config['batch_size']
@@ -59,6 +66,8 @@ def train(model_path, tokenizer, inputs, labels, config, device, run_name, *, ch
         batch = tokenizer.pad({'input_ids': [inputs[i] for i in indices]},
                               padding=True, pad_to_multiple_of=8, return_tensors='pt')
         batch['labels'] = torch.tensor([labels[i] for i in indices])
+        if cwe_targets is not None:
+            batch['cwe_targets'] = torch.tensor([cwe_targets[i] for i in indices], dtype=torch.int8)
         if pseudo_weights is not None:
             batch['loss_weights'] = torch.tensor([pseudo_weights.get(i, 1.) for i in indices], dtype=torch.float32)
         return batch.to(device)
@@ -83,7 +92,7 @@ def train(model_path, tokenizer, inputs, labels, config, device, run_name, *, ch
         raise ValueError('SupCon teacher training requires the explicit BCE objective')
     def objective(model, batch):
         weights = batch.pop('loss_weights', None)
-        if not binary_bce:
+        if not binary_bce or cwe_targets is not None:
             return model(**batch).loss
         targets = batch.pop('labels')
         output = model(**batch, output_hidden_states=bool(supcon_weight))
@@ -147,13 +156,14 @@ def batches(tokenizer, inputs, indices, batch_size, device):
 
 
 @torch.inference_mode()
-def predict(model, tokenizer, inputs, indices, batch_size, device, bf16):
+def predict(model, tokenizer, inputs, indices, batch_size, device, bf16, *, multiclass=False):
     model.eval()
     scores = {}
     for ids, batch in batches(tokenizer, inputs, indices, batch_size, device):
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=bf16):
             logits = model(**batch).logits
-        scores.update(zip(ids, logits.float().softmax(dim=-1)[:, 1].cpu().tolist(), strict=True))
+        probabilities = logits.float().softmax(dim=-1)
+        scores.update(zip(ids, (probabilities if multiclass else probabilities[:, 1]).cpu().tolist(), strict=True))
     return np.asarray([scores[i] for i in indices])
 
 

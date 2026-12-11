@@ -1,6 +1,16 @@
 from collections import Counter
 from random import Random
 
+import numpy as np
+
+
+def confidence_selection(probabilities, threshold, cap):
+    prediction = probabilities >= .5
+    confidence = np.maximum(probabilities, 1 - probabilities)
+    eligible = np.flatnonzero(confidence >= threshold)
+    selected = eligible[np.argsort(-confidence[eligible], kind='stable')[:cap]]
+    return prediction, confidence, selected
+
 
 def select_pseudo_labels(predictions, quotas, seed, *, confidence=False):
     """Select using only teacher probabilities and pseudo-labels, by predicted class."""

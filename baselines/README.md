@@ -1,5 +1,7 @@
 # 官方基线
 
+原论文协议、配置差异和训练状态见 [复现报告](../results/README.md#原论文协议复现)。本页同时保留此前统一对照使用的实现说明。
+
 | 方法 | 论文 | 官方仓库 | 本地版本 |
 | --- | --- | --- | --- |
 | PILOT | [When Less is Enough, ASE 2023](https://arxiv.org/abs/2308.10523) | [Eshe0922/PILOT](https://github.com/Eshe0922/PILOT) | `b4202dc5cef101a0301d2ffa6b34f7ed4f46d3fb` |

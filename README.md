@@ -4,7 +4,7 @@ SemiVul 用 CodeBERT 研究低标注漏洞检测。实验协议、结果表和�
 
 ## 半监督基线复现
 
-PILOT、SSVD 和标准自训练的统一实验使用 ReVeal、Devign、DiverseVul、512 token 和种子 42、1234、123456。仓库提供原生复现配置、统一实验的逐种子指标、逐轮伪标签汇总和共同错误样本编号。训练入口复用已有数据文件和 10% BCE 教师。DiverseVul 的固定划分随仓库发布，教师权重、完整预测和候选池日志保存在本地实验目录。 [运行命令和结果](results/README.md#pilot-与-ssvd-基线复现) · [官方源码版本](baselines/README.md)
+当前优先核对并运行 PILOT、SSVD 的原论文协议。此前采用统一 CodeBERT 设置的短程实验留作历史记录。 [原论文协议、运行情况和结果](results/README.md#原论文协议复现) · [官方源码版本](baselines/README.md)
 
 ## 未标记数据分布与弱标签
 

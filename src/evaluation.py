@@ -2,12 +2,14 @@ from collections import Counter, defaultdict
 
 import numpy as np
 from sklearn.metrics import auc, confusion_matrix, f1_score, matthews_corrcoef, precision_recall_curve
-from sklearn.metrics import accuracy_score, precision_score, recall_score, roc_auc_score
+from sklearn.metrics import accuracy_score, precision_score, recall_score, roc_auc_score, roc_curve
 
 
 CLASSIFICATION_METRICS = ('mcc', 'f1', 'precision', 'recall', 'roc_auc', 'pr_auc')
 METRICS = ('mcc', 'f1', 'precision', 'recall', 'pr_auc')
 CWE_GROUPS = ('unseen', 'sparse', 'frequent', 'unknown')
+FPR_BPS = (10, 50, 100, 500)
+REVIEW_BUDGETS = (50, 100, 200)
 
 
 def validation_threshold(labels, scores):
@@ -48,10 +50,15 @@ def evaluate_fixed(labels, scores, threshold, low_threshold):
     return result
 
 
+def fpr_threshold(labels, scores, basis_points):
+    negative = np.sort(scores[np.asarray(labels) == 0])[::-1]
+    allowed = len(negative) * basis_points // 10000
+    return float(np.nextafter(negative[allowed], np.inf))
+
+
 def evaluate_splits(valid_labels, valid_scores, test_labels, test_scores):
     threshold = validation_threshold(valid_labels, valid_scores)
-    negative = np.sort(valid_scores[np.asarray(valid_labels) == 0])[::-1]
-    low_threshold = float(np.nextafter(negative[len(negative) // 100], np.inf))
+    low_threshold = fpr_threshold(valid_labels, valid_scores, 100)
     return {'threshold': threshold, 'low_fpr_threshold': low_threshold,
             'valid': evaluate_fixed(valid_labels, valid_scores, threshold, low_threshold),
             'test': evaluate_fixed(test_labels, test_scores, threshold, low_threshold)}
@@ -60,6 +67,37 @@ def evaluate_splits(valid_labels, valid_scores, test_labels, test_scores):
 def evaluate_valid_test(rows, valid, test, probabilities):
     return evaluate_splits([rows[i].label for i in valid], probabilities[:len(valid)],
                            [rows[i].label for i in test], probabilities[len(valid):])
+
+
+def budgeted_ranking(labels, scores):
+    labels = np.asarray(labels, dtype=bool)
+    positives = int(labels.sum())
+    negatives = len(labels) - positives
+    fpr, tpr, _ = roc_curve(labels, scores, drop_intermediate=False)
+    fp_counts = np.rint(fpr * negatives).astype(int)
+    metrics = {}
+    for bps in FPR_BPS:
+        limit = bps / 10000
+        i = np.searchsorted(fp_counts, negatives * bps // 10000, side='right') - 1
+        metrics[f'roc_recall_{bps}bp'] = tpr[i]
+        if bps in (100, 500):
+            end_recall = np.interp(limit, fpr[i:i + 2], tpr[i:i + 2])
+            metrics[f'partial_auc_{bps}bp'] = np.trapezoid(np.r_[tpr[:i + 1], end_recall], np.r_[fpr[:i + 1], limit])
+    ranked = np.sort(scores)[::-1]
+    for k in REVIEW_BUDGETS:
+        boundary = ranked[min(k, len(scores)) - 1]
+        above, tied = scores > boundary, scores == boundary
+        slots = min(k, len(scores)) - above.sum()
+        expected_tp = (above & labels).sum() + slots * (tied & labels).sum() / tied.sum()
+        metrics[f'top_{k}_recall'] = expected_tp / positives
+    return metrics
+
+
+def operating_point(labels, scores, threshold):
+    truth = np.asarray(labels, dtype=bool)
+    predicted = scores >= threshold
+    return {'fpr': float(predicted[~truth].mean()), 'recall': float(predicted[truth].mean()),
+            'alert_rate': float(predicted.mean())}
 
 
 def cwe_group(row, initial_cwes):
