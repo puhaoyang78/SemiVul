@@ -1,5 +1,7 @@
 # SemiVul 动机实验
 
+[PNU 与后续半监督漏洞检测调研](pnu_research_review.md) 汇总了三套数据的逐样本复算、冻结表征诊断、文献对照和后续研究构思。
+
 ## PNU 风险估计与半监督冷启动
 
 使用 ReVeal、Devign、DiverseVul 的已有划分和种子 42 的 10% 标记集。5% 标记集从该集合分正负类抽取一半。每个数据集和比例下，各方法共享标记集及其余训练池。ReVeal 沿用既有常规划分，历史审计发现 98 条测试函数与训练代码归一化后重复。 [ReVeal 划分审计](factorial_reveal/split_audit.json) · [Devign 划分审计](factorial_devign/split_audit.json) · [DiverseVul 划分审计](event_runs/diversevul/split_summary.json)
