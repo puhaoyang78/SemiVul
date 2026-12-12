@@ -26,9 +26,9 @@ ARMS = {
 RANK_WEIGHT = .5
 
 
-def run(dataset, ratio, arms, device):
+def matched_data(dataset, ratio, device):
     suffix = Path(dataset) / f'seed{SEED}' / f'label{ratio}'
-    archive, out = ROOT / suffix, OUTPUT / suffix
+    archive = ROOT / suffix
     rows, splits, labeled = original_data(dataset)
     initial = labeled[ratio]
     pool = sorted(set(splits['train']) - initial.keys())
@@ -46,8 +46,29 @@ def run(dataset, ratio, arms, device):
     config = {key: cfg[key] for key in ('dataset', 'percent', 'seed', 'prior', 'visible_labels', 'unlabeled_pool',
                                        'model', 'max_length', 'bf16', 'batch_size', 'eval_batch_size',
                                        'learning_rate', 'weight_decay', 'torch', 'transformers')}
-    config.update(steps=steps, warmup_steps=round(.1 * steps), pnu_mode=selected, rank_weight=RANK_WEIGHT,
-                  supervised_rank_fraction=.5, positive_batch=8, negative_batch=8, unlabeled_batch=16,
+    config.update(steps=steps, warmup_steps=round(.1 * steps), pnu_mode=selected,
+                  positive_batch=8, negative_batch=8, unlabeled_batch=16)
+    return suffix, rows, splits, initial, pool, config
+
+
+def matched_inputs(rows, splits, initial, pool, config):
+    needed = set(splits['valid']) | set(splits['test']) | initial.keys()
+    needed.update(np.unique(sample_schedule(pool, config['unlabeled_batch'], config['steps'], config['seed'] + 2)).tolist())
+    positions = sorted(needed)
+    print(config['dataset'], config['percent'], config['pnu_mode'], config['steps'],
+          'updates, tokenizing', len(positions), 'functions', flush=True)
+    tokenizer, tokens = tokenize([rows[i] for i in positions], config['model'], config['max_length'])
+    inputs = [None] * len(rows)
+    for i, ids in zip(positions, tokens, strict=True):
+        inputs[i] = ids
+    return tokenizer, inputs
+
+
+def run(dataset, ratio, arms, device):
+    suffix, rows, splits, initial, pool, config = matched_data(dataset, ratio, device)
+    out = OUTPUT / suffix
+    selected = config['pnu_mode']
+    config.update(rank_weight=RANK_WEIGHT, supervised_rank_fraction=.5,
                   objectives={name: list(spec) for name, spec in ARMS.items()})
     out.mkdir(parents=True, exist_ok=True)
     protocol(out, config)
@@ -56,14 +77,7 @@ def run(dataset, ratio, arms, device):
                                    out / f'{name}.json', out / f'{name}_predictions.csv'))]
     if not pending:
         return
-    needed = set(splits['valid']) | set(splits['test']) | initial.keys()
-    needed.update(np.unique(sample_schedule(pool, config['unlabeled_batch'], steps, SEED + 2)).tolist())
-    positions = sorted(needed)
-    print(dataset, ratio, selected, steps, 'updates, tokenizing', len(positions), 'functions', flush=True)
-    tokenizer, tokens = tokenize([rows[i] for i in positions], config['model'], config['max_length'])
-    inputs = [None] * len(rows)
-    for i, ids in zip(positions, tokens, strict=True):
-        inputs[i] = ids
+    tokenizer, inputs = matched_inputs(rows, splits, initial, pool, config)
     for name in pending:
         classification, ranking = ARMS[name]
         mode = 'pn' if classification == 'pn' else selected

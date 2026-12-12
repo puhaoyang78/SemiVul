@@ -1,0 +1,31 @@
+{
+  "start": "results/pnu_rank/devign/seed42/label5/pnu",
+  "classification": {
+    "dataset": "devign",
+    "percent": 5,
+    "seed": 43,
+    "prior": 0.45714285714285713,
+    "visible_labels": {
+      "0": 532,
+      "1": 448
+    },
+    "unlabeled_pool": 18597,
+    "model": "/home/PublicData/PHY-data/resource/codebert-base",
+    "max_length": 512,
+    "bf16": true,
+    "batch_size": 32,
+    "eval_batch_size": 128,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "torch": "2.9.1+cu128",
+    "transformers": "4.57.3",
+    "steps": 1044,
+    "warmup_steps": 104,
+    "pnu_mode": "nnnu",
+    "positive_batch": 8,
+    "negative_batch": 8,
+    "unlabeled_batch": 16
+  },
+  "estimated_mlm_macs": 1614974975267328,
+  "estimated_step_macs": 1546207150080
+}
