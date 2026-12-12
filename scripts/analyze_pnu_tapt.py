@@ -12,12 +12,12 @@ from scripts.run_pnu_tapt import BASELINES, OUTPUT
 from src.evaluation import CLASSIFICATION_METRICS, evaluate
 
 
-def evaluate_paths(dataset, paths):
+def prediction_metrics(dataset, paths):
     records = read_csv(ROOT / dataset / f'seed{SEED}' / 'reference_labels.csv')
     reference = {int(r['source_row']): int(r['label']) for r in records if r['split'] in ('valid', 'test')}
     splits = {s: {int(r['source_row']) for r in records if r['split'] == s} for s in ('valid', 'test')}
     unique = reveal_unique_test() if dataset == 'reveal' else None
-    metrics, seconds = {}, {}
+    metrics = {}
     for arm, (folder, name) in paths.items():
         predictions = folder / f'{name}_predictions.csv'
         report = evaluate_saved(folder / f'{name}.json', predictions, reference, splits)
@@ -29,7 +29,13 @@ def evaluate_paths(dataset, paths):
             report['test_unique'] = evaluate([reference[i] for i in scores], np.array(list(scores.values())),
                                              report['threshold'])
         metrics[arm] = report
-        seconds[arm] = read_json(folder / f'{name}_usage.json')['optimization_seconds']
+    return metrics
+
+
+def evaluate_paths(dataset, paths):
+    metrics = prediction_metrics(dataset, paths)
+    seconds = {arm: read_json(folder / f'{name}_usage.json')['optimization_seconds']
+               for arm, (folder, name) in paths.items()}
     return metrics, seconds
 
 

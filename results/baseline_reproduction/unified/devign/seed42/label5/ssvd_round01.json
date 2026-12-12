@@ -1,0 +1,24 @@
+{
+  "updates": 13,
+  "valid_at_0.5": {
+    "accuracy": 0.5422966898242746,
+    "mcc": 0.010231671380203712,
+    "f1": 0.04599659284497445,
+    "precision": 0.4909090909090909,
+    "recall": 0.024128686327077747,
+    "confusion_matrix": [
+      [
+        1300,
+        28
+      ],
+      [
+        1092,
+        27
+      ]
+    ],
+    "pr_auc": 0.46315501450505525,
+    "roc_auc": 0.5002250960948351
+  },
+  "promoted": true,
+  "parent": "results/baseline_reproduction/unified/devign/seed42/label5/ssvd_teacher"
+}

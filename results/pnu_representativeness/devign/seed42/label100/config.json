@@ -1,0 +1,27 @@
+{
+  "dataset": "devign",
+  "seed": 42,
+  "batch_size": 16,
+  "eval_batch_size": 64,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "bf16": true,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "steps": 1224,
+  "warmup_steps": 122,
+  "binary_bce": true,
+  "length_buckets": true,
+  "rounds": 3,
+  "panel_size": 2048,
+  "mc_passes": 20,
+  "confidence": 0.7,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "percent": 100,
+  "visible_labels": {
+    "0": 10627,
+    "1": 8950
+  },
+  "start": "results/pnu_representativeness/devign/seed42/label5/mlm"
+}

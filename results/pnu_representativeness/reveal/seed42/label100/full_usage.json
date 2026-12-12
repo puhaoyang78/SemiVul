@@ -1,0 +1,8 @@
+{
+  "updates": 1024,
+  "total_sample_draws": 16384,
+  "labeled_set": 16384,
+  "pseudo_set": 0,
+  "pseudo_classes": {},
+  "optimization_seconds": 85.94274168880656
+}

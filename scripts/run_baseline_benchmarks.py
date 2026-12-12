@@ -6,6 +6,7 @@ import math
 from shutil import copyfile
 from collections import Counter
 from pathlib import Path
+from random import Random
 
 import numpy as np
 import torch
@@ -52,6 +53,14 @@ def completed(out, name):
             and (name != 'pilot' or pilot_checkpoint_ready(out)))
 
 
+def nested_half(full, seed):
+    half = {}
+    for y in (0, 1):
+        ids = sorted(i for i, label in full.items() if label == y)
+        half.update(dict.fromkeys(Random(seed + y).sample(ids, round(len(ids) / 2)), y))
+    return half
+
+
 def load_initial(dataset, seed, rows, train_ids, percent):
     archive = (Path(f'results/review_runs/{dataset}_seed{seed}') if dataset == 'diversevul'
                else Path(f'results/factorial_{dataset}/seed{seed}'))
@@ -59,6 +68,8 @@ def load_initial(dataset, seed, rows, train_ids, percent):
     labels = {position[int(r['source_row'])]: int(r['label']) for r in read_csv(archive / 'labeled.csv')}
     if any(rows[i].label != y for i, y in labels.items()):
         raise ValueError(f'Archived label disagrees with source in {archive}')
+    if percent == 5:
+        return nested_half(labels, seed), None
     if percent == 10:
         return labels, archive / 'teacher_BCE'
     counts = Counter(labels.values())
@@ -350,7 +361,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset', choices=DATASETS)
     parser.add_argument('--seed', nargs='+', type=int, choices=SEEDS, default=[42])
-    parser.add_argument('--percent', nargs='+', type=int, choices=(10, 30), default=[10, 30])
+    parser.add_argument('--percent', nargs='+', type=int, choices=(5, 10, 30), default=[10, 30])
     parser.add_argument('--arm', nargs='+', choices=ARMS, default=ARMS)
     parser.add_argument('--full', action=argparse.BooleanOptionalAction, default=True)
     parser.add_argument('--full-only', action='store_true', help='run only the full-supervision reference')

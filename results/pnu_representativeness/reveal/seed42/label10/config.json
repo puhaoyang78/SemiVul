@@ -1,0 +1,27 @@
+{
+  "dataset": "reveal",
+  "percent": 10,
+  "seed": 42,
+  "prior": 0.09645909645909646,
+  "visible_labels": {
+    "0": 1480,
+    "1": 158
+  },
+  "unlabeled_pool": 14746,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "bf16": true,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "steps": 359,
+  "warmup_steps": 36,
+  "pnu_mode": "nnpu",
+  "positive_batch": 8,
+  "negative_batch": 8,
+  "unlabeled_batch": 16,
+  "start": "results/pnu_representativeness/reveal/seed42/label5/mlm"
+}

@@ -1,0 +1,24 @@
+{
+  "updates": 0,
+  "valid_at_0.5": {
+    "accuracy": 0.9018302828618968,
+    "mcc": 0.0,
+    "f1": 0.0,
+    "precision": 0.0,
+    "recall": 0.0,
+    "confusion_matrix": [
+      [
+        1626,
+        0
+      ],
+      [
+        177,
+        0
+      ]
+    ],
+    "pr_auc": 0.2043584775248372,
+    "roc_auc": 0.7120433492470517
+  },
+  "promoted": false,
+  "parent": "results/baseline_reproduction/unified/reveal/seed42/label5/ssvd_teacher"
+}

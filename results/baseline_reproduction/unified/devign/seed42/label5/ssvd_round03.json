@@ -1,0 +1,24 @@
+{
+  "updates": 14,
+  "valid_at_0.5": {
+    "accuracy": 0.5341234164282795,
+    "mcc": 0.013221413139055078,
+    "f1": 0.24101198402130491,
+    "precision": 0.4725848563968668,
+    "recall": 0.16175156389633602,
+    "confusion_matrix": [
+      [
+        1126,
+        202
+      ],
+      [
+        938,
+        181
+      ]
+    ],
+    "pr_auc": 0.46761861196034554,
+    "roc_auc": 0.5170016527234944
+  },
+  "promoted": true,
+  "parent": "results/baseline_reproduction/unified/devign/seed42/label5/ssvd_round02"
+}

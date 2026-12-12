@@ -1,0 +1,45 @@
+{
+  "classification": {
+    "dataset": "reveal",
+    "percent": 5,
+    "seed": 42,
+    "prior": 0.09645909645909646,
+    "visible_labels": {
+      "0": 740,
+      "1": 79
+    },
+    "unlabeled_pool": 15565,
+    "model": "/home/PublicData/PHY-data/resource/codebert-base",
+    "max_length": 512,
+    "bf16": true,
+    "batch_size": 32,
+    "eval_batch_size": 128,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "torch": "2.9.1+cu128",
+    "transformers": "4.57.3",
+    "steps": 359,
+    "warmup_steps": 36,
+    "pnu_mode": "nnnu",
+    "positive_batch": 8,
+    "negative_batch": 8,
+    "unlabeled_batch": 16
+  },
+  "stages": {
+    "mlm": 0,
+    "early": 36,
+    "middle": 180,
+    "pnu": 359
+  },
+  "source": "results/pnu_bottleneck/reveal/seed42/label5",
+  "regions": "U top quartile including threshold ties",
+  "scoring": "fp32 eval",
+  "pairs": 32,
+  "stratified_batch": [
+    8,
+    4,
+    4,
+    8,
+    8
+  ]
+}

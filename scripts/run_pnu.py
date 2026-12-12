@@ -3,14 +3,13 @@ import json
 from collections import Counter
 from math import ceil
 from pathlib import Path
-from random import Random
 from time import perf_counter
 
 import numpy as np
 import torch
 import transformers
 
-from scripts.run_baseline_benchmarks import DATASETS, load_initial, load_model, protocol, record_round, save
+from scripts.run_baseline_benchmarks import DATASETS, load_initial, load_model, nested_half, protocol, record_round, save
 from scripts.run_factorial import dataset_rows
 from scripts.run_icvul import CODEBERT, read_csv, write_csv, write_json
 from scripts.run_motivation import score
@@ -38,10 +37,7 @@ def original_data(dataset):
     if recorded != expected or len({source for source, _ in expected}) != len(expected):
         raise ValueError(f'Dataset split does not match {archive}')
     full, _ = load_initial(dataset, SEED, rows, splits['train'], 10)
-    half = {}
-    for y in (0, 1):
-        ids = sorted(i for i, label in full.items() if label == y)
-        half.update(dict.fromkeys(Random(SEED + y).sample(ids, round(len(ids) / 2)), y))
+    half = nested_half(full, SEED)
     return rows, splits, {5: half, 10: full}
 
 

@@ -1,0 +1,27 @@
+{
+  "dataset": "diversevul",
+  "percent": 10,
+  "seed": 42,
+  "prior": 0.05638506122135647,
+  "visible_labels": {
+    "0": 24584,
+    "1": 1469
+  },
+  "unlabeled_pool": 234481,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "bf16": true,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "steps": 2443,
+  "warmup_steps": 244,
+  "pnu_mode": "nnpu",
+  "positive_batch": 8,
+  "negative_batch": 8,
+  "unlabeled_batch": 16,
+  "start": "results/pnu_representativeness/diversevul/seed42/label5/mlm"
+}
