@@ -10,14 +10,18 @@ from transformers import AutoModelForSequenceClassification
 from src.model import optimize
 
 
-def bce_risks(positive, negative, unlabeled, prior):
-    positive_risk = prior * F.softplus(-positive).mean()
-    negative_risk = (1 - prior) * F.softplus(negative).mean()
+def bce_risks(positive, negative, unlabeled, prior, *, balanced=False):
+    weight = .5 if balanced else prior
+    positive_risk = weight * F.softplus(-positive).mean()
+    negative_risk = (1 - weight) * F.softplus(negative).mean()
     risks = {'pn': positive_risk + negative_risk}
     if unlabeled.numel():
         pu_correction = F.softplus(unlabeled).mean() - prior * F.softplus(positive).mean()
         nu_correction = F.softplus(-unlabeled).mean() - (1 - prior) * F.softplus(-negative).mean()
-        risks.update(nnpu=positive_risk + pu_correction.relu(), nnnu=negative_risk + nu_correction.relu(),
+        # Change the class weights only after subtracting the true mixture component.
+        pu = pu_correction.relu() * (.5 / (1 - prior)) if balanced else pu_correction.relu()
+        nu = nu_correction.relu() * (.5 / prior) if balanced else nu_correction.relu()
+        risks.update(nnpu=positive_risk + pu, nnnu=negative_risk + nu,
                      pu_correction=pu_correction, nu_correction=nu_correction)
     return risks
 
@@ -64,11 +68,12 @@ def sample_schedule(ids, batch, steps, seed):
     return order[:draws].reshape(steps, batch)
 
 
-def oracle_loss(pn, negative, unlabeled, truth, prior, kind):
+def oracle_loss(pn, negative, unlabeled, truth, prior, kind, *, balanced=False):
     """Privileged training-pool diagnostics. The denominator is always |U|."""
     if kind == 'oracle':
         u_term = (truth * F.softplus(-unlabeled)).mean()
-        second = (1 - prior) * F.softplus(negative).mean() + u_term
+        second = (.5 * F.softplus(negative).mean() + (.5 / prior) * u_term if balanced
+                  else (1 - prior) * F.softplus(negative).mean() + u_term)
     elif kind == 'u_bce':
         second = u_term = F.binary_cross_entropy_with_logits(unlabeled, truth)
     else:
@@ -77,7 +82,8 @@ def oracle_loss(pn, negative, unlabeled, truth, prior, kind):
 
 
 def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None,
-               ranking=None, privileged=None, checkpoints=None, margins=None):
+               ranking=None, privileged=None, checkpoints=None, margins=None, balanced=False,
+               grad_norms=None, capture=None):
     seed, steps, batch = (config[key] for key in ('seed', 'steps', 'batch_size'))
     if mode not in ('pn', 'nnpu', 'nnnu') or batch % 4:
         raise ValueError('Risk batches require PN, nnPU or nnNU and a multiple of four samples')
@@ -86,6 +92,9 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     # The 'none' objective still uses the matched P/N/U batch.
     consistency = config.get('consistency')
     paired = consistency is not None
+    if balanced and (mode not in ('pn', 'nnnu') or ranking != 'none' or paired or pseudo_labels is not None
+                     or (privileged is not None and privileged[0] != 'oracle')):
+        raise ValueError('Balanced risks require matched PN, nnNU or Oracle-PNU')
     if privileged is not None:
         kind, truth = privileged
         if (mode != 'nnnu' or ranking != 'none' or paired or pseudo_labels is not None
@@ -137,6 +146,8 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     def objective(model, batch):
         targets = batch.pop('pseudo_targets', None)
         hidden = batch.pop('oracle_targets', None)
+        if capture is not None:
+            capture(len(history), model, batch)
         output = model(**batch).logits.float()
         logit = output[:, 1] - output[:, 0]
         if margins is not None:
@@ -149,10 +160,12 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
             return loss
         with torch.autocast(device.type, enabled=False):
             positive, negative, unlabeled = logit[:each], logit[each:2 * each], logit[2 * each:risk_batch]
-            risks = bce_risks(positive, negative, unlabeled if mode != 'pn' else unlabeled[:0], prior)
+            risks = bce_risks(positive, negative, unlabeled if mode != 'pn' else unlabeled[:0], prior,
+                              balanced=balanced)
             loss = risks['pn'] if mode == 'pn' else .5 * (risks['pn'] + risks[mode])
             if hidden is not None:
-                loss, risks['oracle_u'] = oracle_loss(risks['pn'], negative, unlabeled, hidden, prior, kind)
+                loss, risks['oracle_u'] = oracle_loss(risks['pn'], negative, unlabeled, hidden, prior, kind,
+                                                       balanced=balanced)
             if ranking in ('supervised', 'semisupervised'):
                 semi = ranking == 'semisupervised'
                 risks.update(ranking_risks(positive, negative, unlabeled if semi else unlabeled[:0]))
@@ -170,7 +183,7 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         torch.cuda.reset_peak_memory_stats(device)
         torch.cuda.synchronize(device)
     start = perf_counter()
-    model = optimize(model, batches(), objective, config, device, name, checkpoints)
+    model = optimize(model, batches(), objective, config, device, name, checkpoints, grad_norms=grad_norms)
     per_step = torch.stack(history).cpu().numpy()
     header = ('loss', 'pn') if mode == 'pn' else ('loss', 'pn', 'nnpu', 'nnnu', 'pu_correction', 'nu_correction')
     if privileged is not None:

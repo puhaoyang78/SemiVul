@@ -111,7 +111,7 @@ def train(model_path, tokenizer, inputs, labels, config, device, run_name, *, ch
     return optimize(model, loader, objective, config, device, run_name, checkpoints)
 
 
-def optimize(model, loader, objective, config, device, run_name, checkpoints=None):
+def optimize(model, loader, objective, config, device, run_name, checkpoints=None, *, grad_norms=None):
     steps = config['steps']
     accumulation = config.get('accumulation_steps', 1)
     model.train()
@@ -127,7 +127,9 @@ def optimize(model, loader, objective, config, device, run_name, checkpoints=Non
         (loss / group_size).backward()
         if step % accumulation == 0 or step == steps:
             if config.get('clip_grad', True):
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                norm = torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                if grad_norms is not None:
+                    grad_norms.append(norm.detach())
             optimizer.step()
             optimizer.zero_grad(set_to_none=True)
             if schedule is not None:

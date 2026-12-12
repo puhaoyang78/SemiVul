@@ -1,0 +1,25 @@
+{
+  "updates": 359,
+  "prior": 0.45714285714285713,
+  "sample_draws": {
+    "positive": 2872,
+    "negative": 2872,
+    "unlabeled": 5744
+  },
+  "unique_samples": {
+    "positive": 448,
+    "negative": 532,
+    "unlabeled": 5744
+  },
+  "tokens": {
+    "unpadded": 4256630,
+    "padded": 5881856
+  },
+  "optimization_seconds": 49.82727545895614,
+  "mean_risks": {
+    "loss": 0.6230781674385071,
+    "pn": 0.6230781674385071
+  },
+  "steps_matching_original_loss": 25,
+  "gradient_clip_rate": 1.0
+}
