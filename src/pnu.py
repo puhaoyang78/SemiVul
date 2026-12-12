@@ -64,8 +64,20 @@ def sample_schedule(ids, batch, steps, seed):
     return order[:draws].reshape(steps, batch)
 
 
+def oracle_loss(pn, negative, unlabeled, truth, prior, kind):
+    """Privileged training-pool diagnostics. The denominator is always |U|."""
+    if kind == 'oracle':
+        u_term = (truth * F.softplus(-unlabeled)).mean()
+        second = (1 - prior) * F.softplus(negative).mean() + u_term
+    elif kind == 'u_bce':
+        second = u_term = F.binary_cross_entropy_with_logits(unlabeled, truth)
+    else:
+        raise ValueError(kind)
+    return .5 * (pn + second), u_term
+
+
 def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None,
-               ranking=None):
+               ranking=None, privileged=None, checkpoints=None, margins=None):
     seed, steps, batch = (config[key] for key in ('seed', 'steps', 'batch_size'))
     if mode not in ('pn', 'nnpu', 'nnnu') or batch % 4:
         raise ValueError('Risk batches require PN, nnPU or nnNU and a multiple of four samples')
@@ -74,6 +86,11 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     # The 'none' objective still uses the matched P/N/U batch.
     consistency = config.get('consistency')
     paired = consistency is not None
+    if privileged is not None:
+        kind, truth = privileged
+        if (mode != 'nnnu' or ranking != 'none' or paired or pseudo_labels is not None
+                or truth.keys() != set(pool) or labeled.keys() & truth.keys() or not set(truth.values()) <= {0, 1}):
+            raise ValueError('Oracle diagnostics require exactly the disjoint binary training pool')
     if paired and (consistency not in ('none', 'l', 'u') or ranking is not None or pseudo_labels is not None):
         raise ValueError('Paired dropout requires an exclusive consistency arm')
     matched = ranking is not None or paired
@@ -111,14 +128,19 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
             batch = tokenizer.pad({'input_ids': sequences}, padding=True, pad_to_multiple_of=8, return_tensors='pt')
             tokens['unpadded'] += sum(map(len, sequences))
             tokens['padded'] += batch['input_ids'].numel()
+            if privileged is not None:
+                batch['oracle_targets'] = torch.tensor([truth[i] for i in ids[2*each:]], dtype=torch.float32)
             if pseudo_batch:
                 batch['pseudo_targets'] = torch.tensor([pseudo_labels[i] for i in pseudo_ids], dtype=torch.float32)
             yield batch.to(device)
 
     def objective(model, batch):
         targets = batch.pop('pseudo_targets', None)
+        hidden = batch.pop('oracle_targets', None)
         output = model(**batch).logits.float()
         logit = output[:, 1] - output[:, 0]
+        if margins is not None:
+            margins.append(logit.detach())
         if paired:
             other = model(**batch).logits.float()
             with torch.autocast(device.type, enabled=False):
@@ -129,6 +151,8 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
             positive, negative, unlabeled = logit[:each], logit[each:2 * each], logit[2 * each:risk_batch]
             risks = bce_risks(positive, negative, unlabeled if mode != 'pn' else unlabeled[:0], prior)
             loss = risks['pn'] if mode == 'pn' else .5 * (risks['pn'] + risks[mode])
+            if hidden is not None:
+                loss, risks['oracle_u'] = oracle_loss(risks['pn'], negative, unlabeled, hidden, prior, kind)
             if ranking in ('supervised', 'semisupervised'):
                 semi = ranking == 'semisupervised'
                 risks.update(ranking_risks(positive, negative, unlabeled if semi else unlabeled[:0]))
@@ -146,9 +170,11 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         torch.cuda.reset_peak_memory_stats(device)
         torch.cuda.synchronize(device)
     start = perf_counter()
-    model = optimize(model, batches(), objective, config, device, name)
+    model = optimize(model, batches(), objective, config, device, name, checkpoints)
     per_step = torch.stack(history).cpu().numpy()
     header = ('loss', 'pn') if mode == 'pn' else ('loss', 'pn', 'nnpu', 'nnnu', 'pu_correction', 'nu_correction')
+    if privileged is not None:
+        header += ('oracle_u',)
     if paired:
         header += ('base', 'kl_l', 'kl_u')
         if mode != 'pn':
