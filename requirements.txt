@@ -4,3 +4,5 @@ scikit-learn==1.8.0
 scipy==1.16.3
 torch==2.9.1
 transformers==4.57.3
+tree-sitter==0.25.2
+tree-sitter-cpp==0.23.4

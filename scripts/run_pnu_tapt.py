@@ -32,8 +32,9 @@ def mlm_loss(model, batch):
     return F.cross_entropy(model.lm_head(states[active]).float(), targets[active])
 
 
-def pretrain(out, rows, pool, config, device):
-    order = sample_schedule(pool, MLM['batch_size'], MLM['steps'], SEED)
+def pretrain(out, rows, pool, config, device, *, order=None):
+    if order is None:
+        order = sample_schedule(pool, MLM['batch_size'], MLM['steps'], SEED)
     unique = np.unique(order)
     tokenizer, tokens = tokenize([rows[i] for i in unique], config['model'], config['max_length'])
     inputs = dict(zip(unique, tokens, strict=True))
@@ -144,15 +145,19 @@ def run(dataset, device, stage):
     tokenizer, inputs = matched_inputs(rows, splits, initial, pool, cfg)
     for arm, mode in [('pn', 'pn'), ('pnu', cfg['pnu_mode'])]:
         name = 'tapt_' + arm
-        checkpoint = out / name
-        model = risk_checkpoint(checkpoint, out / 'mlm', tokenizer, inputs, initial, pool, mode, cfg,
-                                device, ranking='none')
-        before = json.loads((archive / f'{arm}_usage.json').read_text())
-        after = json.loads((out / f'{name}_usage.json').read_text())
-        if any(before[k] != after[k] for k in ('updates', 'prior', 'sample_draws', 'unique_samples', 'tokens')):
-            raise ValueError(f'Classification exposure mismatch for {name}')
-        score_checkpoint(model, checkpoint, name, tokenizer, inputs, rows, splits, cfg, device, out)
-        del model
+        classify(out, out / 'mlm', name, mode, archive, tokenizer, inputs, rows, splits, initial, pool, cfg, device)
+
+
+def classify(out, start, name, mode, archive, tokenizer, inputs, rows, splits, initial, pool, cfg, device):
+    checkpoint = out / name
+    model = risk_checkpoint(checkpoint, start, tokenizer, inputs, initial, pool, mode, cfg,
+                            device, ranking='none')
+    arm = 'pn' if mode == 'pn' else 'pnu'
+    before = json.loads((archive / f'{arm}_usage.json').read_text())
+    after = json.loads((out / f'{name}_usage.json').read_text())
+    if any(before[k] != after[k] for k in ('updates', 'prior', 'sample_draws', 'unique_samples', 'tokens')):
+        raise ValueError(f'Classification exposure mismatch for {name}')
+    score_checkpoint(model, checkpoint, name, tokenizer, inputs, rows, splits, cfg, device, out)
 
 
 if __name__ == '__main__':
