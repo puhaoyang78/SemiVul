@@ -22,6 +22,30 @@ def bce_risks(positive, negative, unlabeled, prior):
     return risks
 
 
+def symmetric_kl(first, second):
+    """Half the sum of both Bernoulli KLs, using positive-minus-negative logits."""
+    return .5 * (first.sigmoid() - second.sigmoid()) * (first - second)
+
+
+def paired_risks(first, second, each, prior, mode, consistency):
+    # Nonnegative corrections apply separately to each forward, before averaging.
+    def risk(logits):
+        end = 2 * each
+        return bce_risks(logits[:each], logits[each:end], logits[end:] if mode != 'pn' else logits[:0], prior)
+
+    left, right = risk(first), risk(second)
+    risks = {key: .5 * (left[key] + right[key]) for key in left}
+    base = risks['pn'] if mode == 'pn' else .5 * (risks['pn'] + risks[mode])
+    divergence = symmetric_kl(first, second)
+    labeled, unlabeled = divergence[:2*each].mean(), divergence[2*each:].mean()
+    risks.update(base=base, kl_l=labeled, kl_u=unlabeled)
+    if mode != 'pn':
+        for key in ('pu_correction', 'nu_correction'):
+            risks[key + '_clipped'] = .5 * ((left[key] < 0).float() + (right[key] < 0).float())
+    loss = base if consistency == 'none' else base + .5 * {'l': labeled, 'u': unlabeled}[consistency]
+    return loss, risks
+
+
 def ranking_risks(positive, negative, unlabeled):
     """Mean symmetric losses with a higher score preferred on the left."""
     pn = torch.sigmoid(negative[None, :] - positive[:, None]).mean()
@@ -48,7 +72,11 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     positives = sorted(i for i, y in labeled.items() if y == 1)
     negatives = sorted(i for i, y in labeled.items() if y == 0)
     # The 'none' objective still uses the matched P/N/U batch.
-    matched = ranking is not None
+    consistency = config.get('consistency')
+    paired = consistency is not None
+    if paired and (consistency not in ('none', 'l', 'u') or ranking is not None or pseudo_labels is not None):
+        raise ValueError('Paired dropout requires an exclusive consistency arm')
+    matched = ranking is not None or paired
     if ranking not in (None, 'none', 'supervised', 'semisupervised') or (matched and pseudo_labels is not None):
         raise ValueError('Matched ranking requires a supported objective and no pseudo-labels')
     uses_u_batch = mode != 'pn' or matched
@@ -91,6 +119,12 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         targets = batch.pop('pseudo_targets', None)
         output = model(**batch).logits.float()
         logit = output[:, 1] - output[:, 0]
+        if paired:
+            other = model(**batch).logits.float()
+            with torch.autocast(device.type, enabled=False):
+                loss, risks = paired_risks(logit, other[:, 1] - other[:, 0], each, prior, mode, consistency)
+            history.append(torch.stack([loss.detach(), *(value.detach() for value in risks.values())]))
+            return loss
         with torch.autocast(device.type, enabled=False):
             positive, negative, unlabeled = logit[:each], logit[each:2 * each], logit[2 * each:risk_batch]
             risks = bce_risks(positive, negative, unlabeled if mode != 'pn' else unlabeled[:0], prior)
@@ -108,10 +142,17 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         history.append(torch.stack([loss.detach(), *(value.detach() for value in risks.values())]))
         return loss
 
+    if paired and device.type == 'cuda':
+        torch.cuda.reset_peak_memory_stats(device)
+        torch.cuda.synchronize(device)
     start = perf_counter()
     model = optimize(model, batches(), objective, config, device, name)
     per_step = torch.stack(history).cpu().numpy()
     header = ('loss', 'pn') if mode == 'pn' else ('loss', 'pn', 'nnpu', 'nnnu', 'pu_correction', 'nu_correction')
+    if paired:
+        header += ('base', 'kl_l', 'kl_u')
+        if mode != 'pn':
+            header += ('pu_correction_clipped', 'nu_correction_clipped')
     if joint:
         header += ('pnu_loss', 'pseudo_loss')
     if ranking in ('supervised', 'semisupervised'):
@@ -129,7 +170,16 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
               'unique_samples': {key: int(np.unique(values).size) for key, values in zip(counts, schedules, strict=True)},
               'tokens': tokens, 'optimization_seconds': perf_counter() - start,
               'mean_risks': {key: float(column.mean()) for key, column in zip(header, per_step.T, strict=True)}}
-    if mode != 'pn':
+    if paired:
+        report.update(forward_batches=2 * steps, forward_samples=2 * steps * batch,
+                      forward_tokens={k: 2 * v for k, v in tokens.items()})
+        if device.type == 'cuda':
+            report.update(peak_allocated_bytes=torch.cuda.max_memory_allocated(device),
+                          gpu=torch.cuda.get_device_name(device))
+    if mode != 'pn' and paired:
+        report.update(pu_clipped_fraction=report['mean_risks']['pu_correction_clipped'],
+                      nu_clipped_fraction=report['mean_risks']['nu_correction_clipped'])
+    elif mode != 'pn':
         report.update(pu_clipped_fraction=float((per_step[:, header.index('pu_correction')] < 0).mean()),
                       nu_clipped_fraction=float((per_step[:, header.index('nu_correction')] < 0).mean()))
     return model, header, per_step, report

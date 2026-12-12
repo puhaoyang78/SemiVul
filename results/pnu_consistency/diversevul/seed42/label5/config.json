@@ -1,0 +1,53 @@
+{
+  "dataset": "diversevul",
+  "percent": 5,
+  "seed": 42,
+  "prior": 0.0563488407799785,
+  "visible_labels": {
+    "0": 12292,
+    "1": 734
+  },
+  "unlabeled_pool": 247508,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "bf16": true,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "steps": 2443,
+  "warmup_steps": 244,
+  "pnu_mode": "nnnu",
+  "positive_batch": 8,
+  "negative_batch": 8,
+  "unlabeled_batch": 16,
+  "data_seed": 42,
+  "checkpoint": "results/pnu_tapt/diversevul/seed42/label5/mlm",
+  "forwards_per_batch": 2,
+  "consistency_weight": 0.5,
+  "arms": {
+    "pn": [
+      "pn",
+      "none"
+    ],
+    "pn_u": [
+      "pn",
+      "u"
+    ],
+    "pnu": [
+      "pnu",
+      "none"
+    ],
+    "pnu_l": [
+      "pnu",
+      "l"
+    ],
+    "pnu_u": [
+      "pnu",
+      "u"
+    ]
+  },
+  "probe_seed": 10042
+}
