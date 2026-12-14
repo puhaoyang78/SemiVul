@@ -1,0 +1,39 @@
+{
+  "dataset": "diversevul",
+  "percent": 5,
+  "seed": 42,
+  "prior": 0.0563488407799785,
+  "visible_labels": {
+    "0": 12292,
+    "1": 734
+  },
+  "unlabeled_pool": 247508,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "bf16": true,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "steps": 40710,
+  "warmup_steps": 4071,
+  "pnu_mode": "nnnu",
+  "positive_batch": 8,
+  "negative_batch": 8,
+  "unlabeled_batch": 16,
+  "epochs": 5,
+  "mlm_probability": 0.15,
+  "sizes": {
+    "positive": 734,
+    "negative": 12292,
+    "unlabeled": 247508
+  },
+  "mlm_source": "all_train",
+  "mlm_last_batch": 22,
+  "mask_seed": "42 + zero-based epoch",
+  "validation_mask": "fixed 15% mask-only, seed 42",
+  "selection": "last epoch, max validation MCC threshold",
+  "gpu": "NVIDIA GeForce RTX 4090"
+}
