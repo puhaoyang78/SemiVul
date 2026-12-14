@@ -1,0 +1,36 @@
+{
+  "seed": 42,
+  "split_audit": {
+    "train": {
+      "original": 19577,
+      "retained": 19207,
+      "normalized_code_collisions": 0,
+      "truncated_input_collisions": 370
+    },
+    "valid": {
+      "original": 2447,
+      "retained": 2381,
+      "normalized_code_collisions": 0,
+      "truncated_input_collisions": 66
+    }
+  },
+  "pairs": {
+    "positives": 1086,
+    "negatives": 1295,
+    "suspect_pos": 3,
+    "suspect_neg": 3,
+    "matched": 1083
+  },
+  "valid": 2381,
+  "targets": 126287,
+  "distinct": {
+    "L": 980,
+    "U": 18597,
+    "All": 19577
+  },
+  "references": {
+    "L": 957,
+    "U_seen": 18250,
+    "U_equal": 957
+  }
+}
