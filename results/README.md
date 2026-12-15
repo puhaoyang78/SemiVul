@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## PNU 的相对表征学习
+
+复用五轮全量 MLM 权重和短程训练预算。分类 PNU 与权重 0.5 的相对表征损失共享一次编码器前向。ReVeal 的 PN 与 PNU 表征组均提高端到端和冻结探针的测试 PR-AUC。DiverseVul 的 PNU 表征组在两种评估中同时提高测试 MCC 和 PR-AUC。Devign 的冻结探针略低于基线。[实验结果](relative_pnu/README.md)
+
 ## 少标注下的冻结 CLS 与全参数 PN/PNU
 
 完成 ReVeal、Devign、DiverseVul 的 24 组匹配对照。五轮 MLM 的冻结 CLS 在 PN 条件下没有一致收益。在五轮 MLM 起点下，全参数 PNU 相比 PN 的测试 PR-AUC 在三套数据均提高，冻结时 ReVeal 和 DiverseVul 均下降。完整测试指标、标记集与验证集表现及训练曲线索引见[实验报告](pnu_representation/README.md)。

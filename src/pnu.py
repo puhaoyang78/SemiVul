@@ -26,6 +26,29 @@ def bce_risks(positive, negative, unlabeled, prior, *, balanced=False):
     return risks
 
 
+def relative_risks(cls, ids, each, prior, *, use_unlabeled):
+    """Average pair losses per anchor before estimating the PN and nnNU risks."""
+    count = len(ids) if use_unlabeled else 2 * each
+    vectors = F.normalize(cls[:count].float(), dim=-1)
+    similarity = vectors @ vectors[:2 * each].T
+    contrast = similarity[:, :each, None] - similarity[:, None, each:]
+    distinct = ids[:count, None] != ids[None, :2 * each]
+    paired = distinct[:, :each, None] & distinct[:, None, each:]
+    pairs_per_anchor = paired.sum(dim=(1, 2)).clamp_min(1)
+
+    def expected(pair_loss):
+        return (pair_loss * paired).sum(dim=(1, 2)) / pairs_per_anchor
+
+    positive = expected(F.softplus(-contrast))
+    negative = expected(F.softplus(contrast))
+    from_n = (1 - prior) * negative[each:2 * each].mean()
+    risks = {'repr_pn': prior * positive[:each].mean() + from_n}
+    if use_unlabeled:
+        correction = positive[2 * each:].mean() - (1 - prior) * positive[each:2 * each].mean()
+        risks.update(repr_nnnu=from_n + correction.relu(), repr_nu_correction=correction)
+    return risks
+
+
 def symmetric_kl(first, second):
     """Half the sum of both Bernoulli KLs, using positive-minus-negative logits."""
     return .5 * (first.sigmoid() - second.sigmoid()) * (first - second)
@@ -93,6 +116,11 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     # The 'none' objective still uses the matched P/N/U batch.
     consistency = config.get('consistency')
     paired = consistency is not None
+    relative = config.get('relative')
+    if relative is not None and (relative not in ('pn', 'pnu') or mode != 'nnnu' or ranking != 'none'
+                                 or paired or balanced or privileged is not None or pseudo_labels is not None
+                                 or cls_features is not None):
+        raise ValueError('Relative representation risks require matched end-to-end nnNU training')
     if balanced and (mode not in ('pn', 'nnnu') or ranking != 'none' or paired or pseudo_labels is not None
                      or (privileged is not None and privileged[0] != 'oracle')):
         raise ValueError('Balanced risks require matched PN, nnNU or Oracle-PNU')
@@ -147,6 +175,8 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
                 batch['oracle_targets'] = torch.tensor([truth[i] for i in ids[2*each:]], dtype=torch.float32)
             if pseudo_batch:
                 batch['pseudo_targets'] = torch.tensor([pseudo_labels[i] for i in pseudo_ids], dtype=torch.float32)
+            if relative is not None:
+                batch['risk_sample_ids'] = torch.as_tensor(ids)
             yield {key: value.to(device) for key, value in batch.items()}
 
     def forward(net, batch):
@@ -159,7 +189,13 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         hidden = batch.pop('oracle_targets', None)
         if capture is not None:
             capture(len(history), model, batch)
-        output = forward(model, batch)
+        if relative is not None:
+            ids = batch.pop('risk_sample_ids')
+            encoded = model(**batch, output_hidden_states=True)
+            cls = encoded.hidden_states[-1][:, 0]
+            output = encoded.logits.float()
+        else:
+            output = forward(model, batch)
         logit = output[:, 1] - output[:, 0]
         if margins is not None:
             margins.append(logit.detach())
@@ -187,6 +223,13 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
                                if targets is not None else loss.new_zeros(()))
                 risks.update(pnu_loss=loss, pseudo_loss=pseudo_loss)
                 loss = loss + config['pseudo_weight'] * pseudo_loss
+            if relative is not None:
+                repr_risk = relative_risks(cls, ids, each, prior, use_unlabeled=relative == 'pnu')
+                repr_loss = repr_risk['repr_pn']
+                if relative == 'pnu':
+                    repr_loss = .5 * (repr_loss + repr_risk['repr_nnnu'])
+                risks.update(base_loss=loss, repr_loss=repr_loss, **repr_risk)
+                loss = loss + config['relative_weight'] * repr_loss
         history.append(torch.stack([loss.detach(), *(value.detach() for value in risks.values())]))
         return loss
 
@@ -209,6 +252,10 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
         header += ('rank_pn',)
         if ranking == 'semisupervised':
             header += ('rank_pu', 'rank_un', 'rank_semisupervised')
+    if relative is not None:
+        header += ('base_loss', 'repr_loss', 'repr_pn')
+        if relative == 'pnu':
+            header += ('repr_nnnu', 'repr_nu_correction')
     if len(per_step) != steps or not np.isfinite(per_step).all():
         raise RuntimeError(f'Incomplete or non-finite risk trace in {name}')
     counts = {'positive': p.size, 'negative': n.size, 'unlabeled': u.size}

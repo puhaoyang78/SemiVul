@@ -139,13 +139,17 @@ def probe_trained(dataset, device):
     if parent['classification'] != cfg:
         raise ValueError(f'Previous PN/PNU protocol differs for {dataset}')
     out = previous/'trained_encoder_probe'
-    out.mkdir(exist_ok=True)
     sources = {}
     for init in ('codebert', 'mlm5'):
         for objective in ('pn', 'pnu'):
             key = f'{init}_full_{objective}'
             archive = parent['reused'].get(key)
             sources[f'{init}_{objective}'] = Path(archive)/objective if archive else previous/key
+    fit_probes(dataset, out, rows, splits, labeled, cfg, sources, device)
+
+
+def fit_probes(dataset, out, rows, splits, labeled, cfg, sources, device):
+    out.mkdir(parents=True, exist_ok=True)
     # Batch size 16 keeps the same eight positive and eight negative draws as the full runs.
     probe = dict(cfg, batch_size=cfg['positive_batch']+cfg['negative_batch'],
                  unlabeled_batch=0, unlabeled_pool=0)
