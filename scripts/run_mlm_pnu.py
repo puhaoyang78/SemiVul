@@ -15,8 +15,8 @@ from scripts.run_baseline_benchmarks import protocol, save
 from scripts.run_icvul import write_csv, write_json
 from scripts.run_motivation import score
 from scripts.run_pnu import BATCH, DATASETS, SEED
-from scripts.run_pnu_rank import matched_data
-from scripts.run_pnu_tapt import MLM, mlm_loss
+from scripts.run_pnu_rank import OUTPUT as PNU_BASELINES, matched_data, matched_inputs
+from scripts.run_pnu_tapt import MLM, check_heads, classify, mlm_loss
 from src.evaluation import evaluate, validation_threshold
 from src.model import batches, predict, tokenize
 from src.pnu import bce_risks, sample_schedule
@@ -248,9 +248,33 @@ def run(dataset):
     print(dataset, 'verified', flush=True)
 
 
+def run_original_pnu_budget(dataset):
+    device = torch.device('cuda:0')
+    suffix, rows, splits, labeled, pool, cfg = matched_data(dataset, 5, device)
+    root = ROOT / suffix
+    start = root / 'staged' / 'mlm'
+    history = json.loads((start.parent / 'mlm_epochs.json').read_text())
+    if (len(history) != EPOCHS or not (start / 'model.safetensors').is_file()
+            or any(epoch['mlm_draws'] != len(splits['train'])
+                   or epoch['mlm_distinct'] != len(splits['train']) for epoch in history)):
+        raise ValueError(f'Expected a completed five-epoch all-train MLM checkpoint in {start}')
+    baseline = PNU_BASELINES / suffix
+    out = start.parent / 'pnu_original_steps'
+    out.mkdir(exist_ok=True)
+    protocol(out, dict(classification=cfg, start=str(start), mlm_epochs=EPOCHS,
+                       pnu_reference=str(baseline)))
+    check_heads(cfg['model'], start)
+    tokenizer, inputs = matched_inputs(rows, splits, labeled, pool, cfg)
+    classify(out, start, 'pnu', cfg['pnu_mode'], baseline, tokenizer, inputs,
+             rows, splits, labeled, pool, cfg, device)
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('datasets', nargs='+', choices=DATASETS)
+    parser.add_argument('--original-pnu-budget', action='store_true',
+                        help='Reuse the completed staged MLM and restore the original 5% PNU budget.')
+    args = parser.parse_args()
     torch.cuda.set_per_process_memory_fraction(.80, 0)
-    for dataset in parser.parse_args().datasets:
-        run(dataset)
+    for dataset in args.datasets:
+        (run_original_pnu_budget if args.original_pnu_budget else run)(dataset)
