@@ -7,7 +7,7 @@ import torch
 from torch.nn import functional as F
 from transformers import AutoModelForSequenceClassification
 
-from src.model import optimize
+from src.model import optimize, pad_inputs
 
 
 def bce_risks(positive, negative, unlabeled, prior, *, balanced=False):
@@ -83,7 +83,7 @@ def oracle_loss(pn, negative, unlabeled, truth, prior, kind, *, balanced=False):
 
 def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None,
                ranking=None, privileged=None, checkpoints=None, margins=None, balanced=False,
-               grad_norms=None, capture=None):
+               grad_norms=None, capture=None, model_class=AutoModelForSequenceClassification):
     seed, steps, batch = (config[key] for key in ('seed', 'steps', 'batch_size'))
     if mode not in ('pn', 'nnpu', 'nnnu') or batch % 4:
         raise ValueError('Risk batches require PN, nnPU or nnNU and a multiple of four samples')
@@ -127,15 +127,14 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
-    model = AutoModelForSequenceClassification.from_pretrained(path, num_labels=2, local_files_only=True).to(device)
+    model = model_class.from_pretrained(path, num_labels=2, local_files_only=True).to(device)
     history = []
     tokens = {'unpadded': 0, 'padded': 0}
 
     def batches():
         for ids, pseudo_ids in zip(np.concatenate((p, n, u, q), axis=1), q, strict=True):
-            sequences = [inputs[i] for i in ids]
-            batch = tokenizer.pad({'input_ids': sequences}, padding=True, pad_to_multiple_of=8, return_tensors='pt')
-            tokens['unpadded'] += sum(map(len, sequences))
+            batch = pad_inputs(tokenizer, inputs, ids)
+            tokens['unpadded'] += int(batch['attention_mask'].sum())
             tokens['padded'] += batch['input_ids'].numel()
             if privileged is not None:
                 batch['oracle_targets'] = torch.tensor([truth[i] for i in ids[2*each:]], dtype=torch.float32)

@@ -1,0 +1,11 @@
+{
+  "train": 16384,
+  "parsed": 13170,
+  "per_kind": {
+    "CDG": 9007,
+    "REACHING_DEF": 12585
+  },
+  "aligned": 13026,
+  "aligned_with_edges": 12631,
+  "seconds": 786.0787976337597
+}

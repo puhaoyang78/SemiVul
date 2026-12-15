@@ -1,0 +1,57 @@
+[
+  {
+    "epoch": 1,
+    "mlm": 3.1590442532807392,
+    "direct": 0.3271431767083461,
+    "reachable": 0.4075590894113179,
+    "draws": 19577,
+    "lpdp_draws": 17814,
+    "eligible_tokens": 7167293,
+    "masked_tokens": 1073828,
+    "seconds": 107.9248591279611
+  },
+  {
+    "epoch": 2,
+    "mlm": 0.8051260655222375,
+    "direct": 0.2240611057655484,
+    "reachable": 0.27399467019473805,
+    "draws": 19577,
+    "lpdp_draws": 17814,
+    "eligible_tokens": 7167293,
+    "masked_tokens": 1074712,
+    "seconds": 105.55373010784388
+  },
+  {
+    "epoch": 3,
+    "mlm": 0.662213842853222,
+    "direct": 0.20083362604278365,
+    "reachable": 0.23819017098620046,
+    "draws": 19577,
+    "lpdp_draws": 17814,
+    "eligible_tokens": 7167293,
+    "masked_tokens": 1074344,
+    "seconds": 105.2098951949738
+  },
+  {
+    "epoch": 4,
+    "mlm": 0.6103876649943831,
+    "direct": 0.189329745722752,
+    "reachable": 0.2226472991743898,
+    "draws": 19577,
+    "lpdp_draws": 17814,
+    "eligible_tokens": 7167293,
+    "masked_tokens": 1075745,
+    "seconds": 104.54205391416326
+  },
+  {
+    "epoch": 5,
+    "mlm": 0.5833989560993669,
+    "direct": 0.18345539865930097,
+    "reachable": 0.2149249307470384,
+    "draws": 19577,
+    "lpdp_draws": 17814,
+    "eligible_tokens": 7167293,
+    "masked_tokens": 1074362,
+    "seconds": 104.47020255122334
+  }
+]

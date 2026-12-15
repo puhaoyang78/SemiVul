@@ -146,14 +146,27 @@ def optimize(model, loader, objective, config, device, run_name, checkpoints=Non
     return model
 
 
+def pad_inputs(tokenizer, inputs, indices):
+    records = [inputs[i] for i in indices]
+    if isinstance(records[0], dict):
+        batch = tokenizer.pad({'input_ids': [record['input_ids'] for record in records]},
+                              padding=True, pad_to_multiple_of=8, return_tensors='pt')
+        width = batch['input_ids'].shape[1]
+        if tokenizer.padding_side != 'right':
+            raise ValueError('Aligned line IDs require right padding')
+        batch['line_ids'] = torch.tensor([r['line_ids'] + [-1] * (width - len(r['line_ids']))
+                                          for r in records])
+        return batch
+    return tokenizer.pad({'input_ids': records}, padding=True, pad_to_multiple_of=8, return_tensors='pt')
+
+
 def batches(tokenizer, inputs, indices, batch_size, device):
     # Group similarly sized sequences to reduce dynamic padding. Restore the
     # caller's original sample order before returning scores.
-    order = sorted(indices, key=lambda i: len(inputs[i]))
+    order = sorted(indices, key=lambda i: len(inputs[i]['input_ids'] if isinstance(inputs[i], dict) else inputs[i]))
     for start in range(0, len(order), batch_size):
         ids = order[start:start + batch_size]
-        batch = tokenizer.pad({'input_ids': [inputs[i] for i in ids]},
-                              padding=True, pad_to_multiple_of=8, return_tensors='pt').to(device)
+        batch = pad_inputs(tokenizer, inputs, ids).to(device)
         yield ids, batch
 
 

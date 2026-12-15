@@ -1,0 +1,15 @@
+{
+  "steps": 3060,
+  "seconds": 527.7850610390306,
+  "peak_bytes": 9802414592,
+  "mlm": {
+    "steps": 3060,
+    "batch_size": 32,
+    "warmup_steps": 306,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "mlm_probability": 0.15,
+    "bf16": true,
+    "epochs": 5
+  }
+}
