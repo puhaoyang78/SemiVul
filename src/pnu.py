@@ -26,11 +26,14 @@ def bce_risks(positive, negative, unlabeled, prior, *, balanced=False):
     return risks
 
 
-def relative_risks(cls, ids, each, prior, *, use_unlabeled):
+def relative_risks(cls, ids, each, prior, *, use_unlabeled, precision=None):
     """Average pair losses per anchor before estimating the PN and nnNU risks."""
     count = len(ids) if use_unlabeled else 2 * each
     vectors = F.normalize(cls[:count].float(), dim=-1)
-    similarity = vectors @ vectors[:2 * each].T
+    references = vectors[:2 * each].T
+    if precision is not None:
+        references = precision @ references
+    similarity = vectors @ references
     contrast = similarity[:, :each, None] - similarity[:, None, each:]
     distinct = ids[:count, None] != ids[None, :2 * each]
     paired = distinct[:, :each, None] & distinct[:, None, each:]
@@ -107,7 +110,7 @@ def oracle_loss(pn, negative, unlabeled, truth, prior, kind, *, balanced=False):
 def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None,
                ranking=None, privileged=None, checkpoints=None, margins=None, balanced=False,
                grad_norms=None, capture=None, model_class=AutoModelForSequenceClassification,
-               cls_features=None):
+               cls_features=None, relative_precision=None):
     seed, steps, batch = (config[key] for key in ('seed', 'steps', 'batch_size'))
     if mode not in ('pn', 'nnpu', 'nnnu') or batch % 4:
         raise ValueError('Risk batches require PN, nnPU or nnNU and a multiple of four samples')
@@ -117,6 +120,8 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     consistency = config.get('consistency')
     paired = consistency is not None
     relative = config.get('relative')
+    if relative_precision is not None and relative is None:
+        raise ValueError('Fixed precision is only used by the relative representation risk')
     if relative is not None and (relative not in ('pn', 'pnu') or mode != 'nnnu' or ranking != 'none'
                                  or paired or balanced or privileged is not None or pseudo_labels is not None
                                  or cls_features is not None):
@@ -157,6 +162,13 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     np.random.seed(seed)
     torch.manual_seed(seed)
     model = model_class.from_pretrained(path, num_labels=2, local_files_only=True).to(device)
+    if relative_precision is not None:
+        width = model.config.hidden_size
+        if relative_precision.shape != (width, width):
+            raise ValueError('Precision matrix does not match the CLS width')
+        relative_precision = relative_precision.detach().to(device=device, dtype=torch.float32)
+        if not torch.isfinite(relative_precision).all():
+            raise ValueError('Nonfinite precision matrix')
     trainable = model
     if cls_features is not None:
         model.roberta.requires_grad_(False)
@@ -224,7 +236,8 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
                 risks.update(pnu_loss=loss, pseudo_loss=pseudo_loss)
                 loss = loss + config['pseudo_weight'] * pseudo_loss
             if relative is not None:
-                repr_risk = relative_risks(cls, ids, each, prior, use_unlabeled=relative == 'pnu')
+                repr_risk = relative_risks(cls, ids, each, prior, use_unlabeled=relative == 'pnu',
+                                          precision=relative_precision)
                 repr_loss = repr_risk['repr_pn']
                 if relative == 'pnu':
                     repr_loss = .5 * (repr_loss + repr_risk['repr_nnnu'])

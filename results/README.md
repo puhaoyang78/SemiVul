@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 全未标记分布的协方差判别诊断
+
+复用已有全量五轮 MLM 的冻结 CLS。用标记正负均值差配合单位阵、标记集协方差和全未标记集协方差得到三种判别方向，收缩系数固定为 0.1。全未标记组在 Devign 与 DiverseVul 的验证 PR-AUC 上超过两个对照，三套数据相对单位阵平均增加 0.008122，达到端到端启动条件。把固定逆协方差直接用于相对 PNU 后，三套数据的测试 PR-AUC 和 MCC 均下降。[实验报告](covariance_pnu/README.md)
+
 ## PNU 的相对表征学习
 
 复用五轮全量 MLM 权重和短程训练预算。分类 PNU 与权重 0.5 的相对表征损失共享一次编码器前向。ReVeal 的 PN 与 PNU 表征组均提高端到端和冻结探针的测试 PR-AUC。DiverseVul 的 PNU 表征组在两种评估中同时提高测试 MCC 和 PR-AUC。Devign 的冻结探针略低于基线。[实验结果](relative_pnu/README.md)
