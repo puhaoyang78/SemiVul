@@ -1,5 +1,11 @@
 # SemiVul 动机实验
 
+## 少标注下的冻结 CLS 与全参数 PN/PNU
+
+完成 ReVeal、Devign、DiverseVul 的 24 组匹配对照。五轮 MLM 的冻结 CLS 在 PN 条件下没有一致收益。在五轮 MLM 起点下，全参数 PNU 相比 PN 的测试 PR-AUC 在三套数据均提高，冻结时 ReVeal 和 DiverseVul 均下降。完整测试指标、标记集与验证集表现及训练曲线索引见[实验报告](pnu_representation/README.md)。
+
+在后续诊断中，冻结这 12 个全参数 PN/PNU 检查点的编码器，用 5% 标记集训练重新初始化的同一分类头。五轮 MLM 起点下，PNU 源编码器相对 PN 的测试 PR-AUC 增量为 +0.0209、+0.0222、+0.0616。三个数值依次对应 ReVeal、Devign 和 DiverseVul。[重训分类头诊断](pnu_representation/trained_encoder_probe.md)
+
 ## LPDP 预训练与短程 PNU
 
 ReVeal 和 Devign 已完成全量五轮预训练及 359 步 PNU。DiverseVul 按要求在 Joern 阶段停止，保留 6,144/260,534 个训练函数的批处理记录，其中 3,549 个有唯一方法记录。DiverseVul 尚无 LPDP 权重和检测指标。

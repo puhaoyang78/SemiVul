@@ -47,9 +47,10 @@ def representation_subset(rows, inputs, splits):
             and counts_text[keys[i][0]] == counts_tokens[keys[i][1]] == 1]
 
 
-def score(model, tokenizer, inputs, rows, splits, config, device, out, name):
+def score(model, tokenizer, inputs, rows, splits, config, device, out, name, *, cls_features=None):
     valid, test = splits['valid'], splits['test']
-    scores = predict(model, tokenizer, inputs, valid + test, config.get('eval_batch_size', EVAL_BATCH), device, config['bf16'])
+    scores = predict(model, tokenizer, inputs, valid + test, config.get('eval_batch_size', EVAL_BATCH), device,
+                     config['bf16'], cls_features=cls_features)
     result = evaluate_valid_test(rows, valid, test, scores)
     write_csv(out / f'{name}_predictions.csv', ('split', 'source_row', 'label', 'probability'),
               ((split, rows[i].source_row, rows[i].label, p)

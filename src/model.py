@@ -171,8 +171,17 @@ def batches(tokenizer, inputs, indices, batch_size, device):
 
 
 @torch.inference_mode()
-def predict(model, tokenizer, inputs, indices, batch_size, device, bf16, *, multiclass=False):
+def predict(model, tokenizer, inputs, indices, batch_size, device, bf16, *, multiclass=False, cls_features=None):
     model.eval()
+    if cls_features is not None:
+        result = []
+        for start in range(0, len(indices), batch_size):
+            features = torch.stack([cls_features[i] for i in indices[start:start+batch_size]]).to(device)
+            with torch.autocast(device.type, dtype=torch.bfloat16, enabled=bf16):
+                logits = model.classifier(features.unsqueeze(1))
+            p = logits.float().softmax(dim=-1)
+            result.append((p if multiclass else p[:, 1]).double().cpu().numpy())
+        return np.concatenate(result)
     scores = {}
     for ids, batch in batches(tokenizer, inputs, indices, batch_size, device):
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=bf16):
