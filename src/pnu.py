@@ -26,17 +26,24 @@ def bce_risks(positive, negative, unlabeled, prior, *, balanced=False):
     return risks
 
 
+def relative_pair_scores(vectors, ids, positive, negative, precision=None):
+    """Score valid anchor/positive/negative triples from normalized features."""
+    reference_count = positive + negative
+    references = vectors[..., :reference_count, :].transpose(-1, -2)
+    if precision is not None:
+        references = precision @ references
+    similarity = vectors @ references
+    contrast = similarity[..., :positive, None] - similarity[..., None, positive:]
+    distinct = ids[..., :, None] != ids[..., None, :reference_count]
+    paired = distinct[..., :positive, None] & distinct[..., None, positive:]
+    return contrast, paired
+
+
 def relative_risks(cls, ids, each, prior, *, use_unlabeled, precision=None):
     """Average pair losses per anchor before estimating the PN and nnNU risks."""
     count = len(ids) if use_unlabeled else 2 * each
     vectors = F.normalize(cls[:count].float(), dim=-1)
-    references = vectors[:2 * each].T
-    if precision is not None:
-        references = precision @ references
-    similarity = vectors @ references
-    contrast = similarity[:, :each, None] - similarity[:, None, each:]
-    distinct = ids[:count, None] != ids[None, :2 * each]
-    paired = distinct[:, :each, None] & distinct[:, None, each:]
+    contrast, paired = relative_pair_scores(vectors, ids[:count], each, each, precision)
     pairs_per_anchor = paired.sum(dim=(1, 2)).clamp_min(1)
 
     def expected(pair_loss):

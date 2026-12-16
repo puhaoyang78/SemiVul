@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 协方差判别分数的 RMS 校准
+
+在初始 MLM 权重上用训练样本估计固定缩放系数，使有效三元组的校正分数 RMS 与原始余弦差对齐。六组短程 PNU 训练已完成。校准后 Devign 的测试 PR-AUC 接近原始余弦差，ReVeal 小幅提高，DiverseVul 下降。三个数据集的测试 MCC 均未超过原始对照。[校准实验报告](covariance_pnu/rms_calibrated.md)
+
 ## 全未标记分布的协方差判别诊断
 
 复用已有全量五轮 MLM 的冻结 CLS。用标记正负均值差配合单位阵、标记集协方差和全未标记集协方差得到三种判别方向，收缩系数固定为 0.1。全未标记组在 Devign 与 DiverseVul 的验证 PR-AUC 上超过两个对照，三套数据相对单位阵平均增加 0.008122，达到端到端启动条件。把固定逆协方差直接用于相对 PNU 后，三套数据的测试 PR-AUC 和 MCC 均下降。[实验报告](covariance_pnu/README.md)

@@ -1,0 +1,34 @@
+{
+  "updates": 359,
+  "prior": 0.45714285714285713,
+  "sample_draws": {
+    "positive": 2872,
+    "negative": 2872,
+    "unlabeled": 5744
+  },
+  "unique_samples": {
+    "positive": 448,
+    "negative": 532,
+    "unlabeled": 5744
+  },
+  "tokens": {
+    "unpadded": 4256630,
+    "padded": 5881856
+  },
+  "optimization_seconds": 58.30772785004228,
+  "mean_risks": {
+    "loss": 0.950169563293457,
+    "pn": 0.636239230632782,
+    "nnpu": 0.6783369183540344,
+    "nnnu": 0.5767847895622253,
+    "pu_correction": 0.3338038921356201,
+    "nu_correction": 0.275529146194458,
+    "base_loss": 0.6065120100975037,
+    "repr_loss": 0.6873151659965515,
+    "repr_pn": 0.6905306577682495,
+    "repr_nnnu": 0.6840996146202087,
+    "repr_nu_correction": 0.31863224506378174
+  },
+  "pu_clipped_fraction": 0.008356545961002786,
+  "nu_clipped_fraction": 0.08356545961002786
+}

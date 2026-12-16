@@ -18,6 +18,7 @@ from scripts.run_pnu_representation import read
 from scripts.run_relative_pnu import ROOT as RELATIVE, WEIGHT
 from src.evaluation import CLASSIFICATION_METRICS, evaluate_valid_test
 from src.model import embed, tokenize
+from src.pnu import relative_pair_scores, sample_schedule
 
 ROOT = Path('results/covariance_pnu')
 COVARIANCES = ('labeled', 'unlabeled')
@@ -25,6 +26,7 @@ SHRINKAGE = .1
 POOL_BLOCK = 8192
 REQUIRED_WINS = 2
 MIN_DELTA = .005
+CALIBRATION_BATCHES = 64
 
 
 def reg_cov(blocks):
@@ -157,15 +159,65 @@ def gate(results):
                 start_end_to_end=len(wins) >= REQUIRED_WINS and mean >= MIN_DELTA)
 
 
-def end_to_end(dataset, device):
+def calibrate(out, start, tokenizer, inputs, labeled, pool, cfg, matrices, device):
+    marker = out/'calibration.json'
+    if marker.is_file():
+        return read(marker)
+
+    tick = perf_counter()
+    pos, neg, unlabeled = (cfg[f'{name}_batch'] for name in ('positive', 'negative', 'unlabeled'))
+    steps = cfg['steps']
+    seed = cfg['seed']
+    chosen = np.linspace(0, steps-1, min(steps, CALIBRATION_BATCHES), dtype=int)
+    positive_ids = sorted(i for i, y in labeled.items() if y == 1)
+    negative_ids = sorted(i for i, y in labeled.items() if y == 0)
+    schedule = np.concatenate([sample_schedule(positive_ids, pos, steps, seed)[chosen],
+                               sample_schedule(negative_ids, neg, steps, seed+1)[chosen],
+                               sample_schedule(pool, unlabeled, steps, seed+2)[chosen]], axis=1)
+    positions = np.unique(schedule).tolist()
+    encoder = load_model(start, device).roberta
+    vectors = cls(encoder, tokenizer, inputs, positions, cfg, device)
+    del encoder
+    vectors = torch.from_numpy(vectors[np.searchsorted(positions, schedule)]).float()
+    ids = torch.from_numpy(schedule)
+    scores, valid = relative_pair_scores(vectors, ids, pos, neg)
+    target = pair_rms(scores, valid)
+    results = {}
+    for name, matrix in matrices.items():
+        scores, _ = relative_pair_scores(vectors, ids, pos, neg, matrix.float())
+        before = pair_rms(scores, valid)
+        scalar = target/before
+        scores, _ = relative_pair_scores(vectors, ids, pos, neg, (scalar*matrix).float())
+        after = pair_rms(scores, valid)
+        if not np.isclose(after, target, rtol=1e-5, atol=1e-8):
+            raise ValueError(f'Scaled pair RMS did not match the cosine RMS for {name}')
+        results[name] = dict(scale=scalar, raw_rms=before, calibrated_rms=after)
+    result = dict(steps=(chosen+1).tolist(), sample_count=len(positions),
+                  pair_count=int(valid.sum()), cosine_rms=target, covariances=results,
+                  seconds=perf_counter()-tick)
+    write_json(marker, result)
+    print(cfg['dataset'], 'calibration', result, flush=True)
+    return result
+
+
+def pair_rms(scores, valid):
+    rms = scores[valid].double().square().mean().sqrt().item()
+    if not np.isfinite(rms) or rms <= 0:
+        raise ValueError('Calibration requires finite nonzero scores on valid triples')
+    return rms
+
+
+def end_to_end(dataset, device, *, calibrate_score=False):
     if not read(ROOT/'gate.json')['start_end_to_end']:
         raise ValueError('The validation gate did not authorize end-to-end training')
     suffix, rows, splits, labeled, pool, cfg = matched_data(dataset, 5, device)
-    out = ROOT/suffix
-    start = Path(read(out/'config.json')['start'])
+    frozen_out = ROOT/suffix
+    out = frozen_out/'rms_calibrated' if calibrate_score else frozen_out
+    frozen_cfg = read(frozen_out/'config.json')
+    start = Path(frozen_cfg['start'])
     old = RELATIVE/suffix
     old_cfg = read(old/'config.json')
-    if (old_cfg['classification'] != cfg or old_cfg['start'] != str(start)
+    if (frozen_cfg['classification'] != cfg or old_cfg['classification'] != cfg or old_cfg['start'] != str(start)
             or old_cfg['relative_weight'] != WEIGHT or cfg['pnu_mode'] != 'nnnu'):
         raise ValueError(f'Unmatched original relative PNU for {dataset}')
     reference = read(old/'relative_pnu_usage.json')
@@ -173,16 +225,30 @@ def end_to_end(dataset, device):
     split_ids = {s:{rows[i].source_row for i in splits[s]} for s in ('valid','test')}
     truth = {rows[i].source_row:rows[i].label for s in split_ids for i in splits[s]}
     tokenizer, inputs = matched_inputs(rows, splits, labeled, pool, cfg)
+    matrices, inverse_timings = {}, {}
+    for name in COVARIANCES:
+        tick = perf_counter()
+        cov = np.load(frozen_out/f'{name}_cov.npy')
+        matrices[name] = torch.from_numpy(np.linalg.solve(cov, np.eye(len(cov))))
+        inverse_timings[name] = perf_counter()-tick
+    if calibrate_score:
+        out.mkdir(exist_ok=True)
+        protocol(out, dict(classification=cfg, start=str(start), covariance_source=str(frozen_out),
+                           relative_weight=WEIGHT, score_calibration='fixed valid-pair RMS ratio at MLM initialization',
+                           calibration_batches=CALIBRATION_BATCHES))
+        calibration = calibrate(out, start, tokenizer, inputs, labeled, pool, cfg, matrices, device)
+    else:
+        calibration = None
     for name in ('identity', *COVARIANCES):
-        inverse_seconds = 0.
+        inverse_seconds = inverse_timings.get(name, 0.)
+        scalar = 1.
         if name == 'identity':
             folder, arm, usage = old, 'relative_pnu', reference
         else:
             folder, arm = out, f'{name}_pnu'
-            tick = perf_counter()
-            cov = np.load(out/f'{name}_cov.npy')
-            inverse = torch.from_numpy(np.linalg.solve(cov, np.eye(len(cov))))
-            inverse_seconds = perf_counter()-tick
+            if calibration:
+                scalar = calibration['covariances'][name]['scale']
+            inverse = scalar * matrices[name]
             model = risk_checkpoint(out/arm, start, tokenizer, inputs, labeled, pool, cfg['pnu_mode'],
                                     dict(cfg, relative='pnu', relative_weight=WEIGHT),
                                     device, ranking='none', relative_precision=inverse)
@@ -193,20 +259,28 @@ def end_to_end(dataset, device):
             del model
         metrics = evaluate_saved(folder/f'{arm}.json', folder/f'{arm}_predictions.csv', truth, split_ids)
         for split in ('valid','test'):
-            summary.append(dict(dataset=dataset, covariance=name, split=split, steps=cfg['steps'],
-                                optimization_seconds=usage['optimization_seconds'], inverse_seconds=inverse_seconds,
-                                **{k:metrics[split][k] for k in CLASSIFICATION_METRICS}))
+            row = dict(dataset=dataset, covariance=name, split=split, steps=cfg['steps'],
+                       optimization_seconds=usage['optimization_seconds'], inverse_seconds=inverse_seconds,
+                       **{k:metrics[split][k] for k in CLASSIFICATION_METRICS})
+            if calibration:
+                row['score_scale'] = scalar
+            summary.append(row)
     csv_metrics(out/'pnu_metrics.csv', summary)
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--device', default='cuda:0')
+    parser.add_argument('--calibrate-score', action='store_true',
+                        help='Reuse the completed frozen study and calibrate the end-to-end scores.')
     args = parser.parse_args()
     device = torch.device(args.device)
-    decision = gate({name:frozen(name, device) for name in DATASETS})
-    write_json(ROOT/'gate.json', decision)
+    if args.calibrate_score:
+        decision = read(ROOT/'gate.json')
+    else:
+        decision = gate({name:frozen(name, device) for name in DATASETS})
+        write_json(ROOT/'gate.json', decision)
     print(decision, flush=True)
     if decision['start_end_to_end']:
         for name in DATASETS:
-            end_to_end(name, device)
+            end_to_end(name, device, calibrate_score=args.calibrate_score)
