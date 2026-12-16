@@ -1,0 +1,250 @@
+{
+  "dataset": "reveal",
+  "seed": 42,
+  "full_embeddings": 9569,
+  "reused_embeddings": 4721,
+  "sampled_panels": 640,
+  "ranking": {
+    "lexical": {
+      "panels": 159,
+      "top1": 0.5120236773954866,
+      "mrr": 0.6282825741800973
+    },
+    "full": {
+      "panels": 159,
+      "top1": 0.4339622641509434,
+      "mrr": 0.5688767643956325
+    },
+    "context": {
+      "panels": 159,
+      "top1": 0.4025157232704403,
+      "mrr": 0.5372600397711388
+    },
+    "prefix": {
+      "panels": 159,
+      "top1": 0.3522012578616352,
+      "mrr": 0.48773293494436687
+    },
+    "random": {
+      "panels": 159,
+      "top1": 0.05902532539602446,
+      "mrr": 0.20278075536315082
+    }
+  },
+  "structure": {
+    "natural": {
+      "pairs": 781,
+      "queries": 159,
+      "spearman": 0.5795915029876568,
+      "within_query_spearman": 0.39437436119961716,
+      "within_query_pairs": 744,
+      "random_strong_low_lexical": 0.8616352201257862,
+      "random_strong_mean_lexical": 0.09859371632879523
+    },
+    "matched_triads": 84,
+    "closer_structure_accuracy": {
+      "full": 0.6428571428571429,
+      "context": 0.6428571428571429,
+      "prefix": 0.6547619047619048
+    },
+    "structure_displacements": {
+      "full": {
+        "near": 0.006332069635391235,
+        "far": 0.007391870021820068
+      },
+      "context": {
+        "near": 0.00666770339012146,
+        "far": 0.008349239826202393
+      },
+      "prefix": {
+        "near": 0.008579403162002563,
+        "far": 0.0104542076587677
+      }
+    }
+  },
+  "renaming": {
+    "sampled": 640,
+    "conservative": 160,
+    "untruncated": 121,
+    "same_byte_width": true,
+    "effective_both": 108,
+    "equal_bpe_lengths": 29,
+    "views": {
+      "full": {
+        "median": 0.0003070831298828125,
+        "mean": 0.0006315823993645608,
+        "single_view_effective": 121,
+        "equal_length_median": 0.0001150369644165039,
+        "common_prefix_changed": 107,
+        "common_prefix_changed_median": 0.0003097057342529297
+      },
+      "context": {
+        "median": 0.00043722987174987793,
+        "mean": 0.0006603538058698177,
+        "single_view_effective": 108,
+        "equal_length_median": 0.00023287534713745117,
+        "common_prefix_changed": 107,
+        "common_prefix_changed_median": 0.0004394054412841797
+      },
+      "prefix": {
+        "median": 0.00046750903129577637,
+        "mean": 0.0010562627576291561,
+        "single_view_effective": 119,
+        "equal_length_median": 0.00015556812286376953,
+        "common_prefix_changed": 107,
+        "common_prefix_changed_median": 0.0004744529724121094
+      }
+    }
+  },
+  "anomaly": {
+    "n": 1291,
+    "positive": 105,
+    "metrics": {
+      "proxy": {
+        "roc_auc": 0.49192564040793385,
+        "pr_auc": 0.08533125594175792,
+        "within_project_length_auc": 0.3543928923988154,
+        "within_pairs": 10130
+      },
+      "lexical": {
+        "roc_auc": 0.3811451055970449,
+        "pr_auc": 0.07529551186599281,
+        "within_project_length_auc": 0.40059230009871666,
+        "within_pairs": 10130
+      },
+      "cosine": {
+        "roc_auc": 0.4284549907652775,
+        "pr_auc": 0.07005733704955128,
+        "within_project_length_auc": 0.41831194471865746,
+        "within_pairs": 10130
+      }
+    }
+  },
+  "classification": {
+    "5": {
+      "train": 584,
+      "positives": 49,
+      "requested": 586,
+      "validation": 1284,
+      "validation_positives": 103,
+      "validation_lexical_match": 1206,
+      "methods": {
+        "base": {
+          "pr_auc": 0.18329825910125316,
+          "roc_auc": 0.6622575898325427,
+          "matched_pr_auc": 0.1488583018233154
+        },
+        "labeled": {
+          "pr_auc": 0.14705021319427758,
+          "roc_auc": 0.6375541543697543,
+          "matched_pr_auc": 0.12355518852667643
+        },
+        "all": {
+          "pr_auc": 0.1365307601454306,
+          "roc_auc": 0.6442787501130357,
+          "matched_pr_auc": 0.11302449618120065,
+          "delta_vs_base_ci95": [
+            -0.08586532413359362,
+            -0.015504344588105609
+          ]
+        },
+        "random": {
+          "pr_auc": 0.15039705300985623,
+          "roc_auc": 0.6353098821962628,
+          "matched_pr_auc": 0.13180625871739662,
+          "mean_lexical_gap": 0.024256729889385265,
+          "within_0.1": 0.9392523364485982
+        }
+      }
+    },
+    "10": {
+      "train": 1178,
+      "positives": 94,
+      "requested": 1182,
+      "validation": 1284,
+      "validation_positives": 103,
+      "validation_lexical_match": 1206,
+      "methods": {
+        "base": {
+          "pr_auc": 0.22891183859106704,
+          "roc_auc": 0.7047836702481852,
+          "matched_pr_auc": 0.1852128853511391
+        },
+        "labeled": {
+          "pr_auc": 0.18458002706133006,
+          "roc_auc": 0.6609011615958171,
+          "matched_pr_auc": 0.14548314963312642
+        },
+        "all": {
+          "pr_auc": 0.19021173439864733,
+          "roc_auc": 0.6996128013942436,
+          "matched_pr_auc": 0.14212449371908975,
+          "delta_vs_base_ci95": [
+            -0.09630009192187444,
+            0.007814010087558663
+          ]
+        },
+        "random": {
+          "pr_auc": 0.18605563000671316,
+          "roc_auc": 0.680869429395855,
+          "matched_pr_auc": 0.15519416844759004,
+          "mean_lexical_gap": 0.024256729889385265,
+          "within_0.1": 0.9392523364485982
+        }
+      }
+    },
+    "30": {
+      "train": 3525,
+      "positives": 288,
+      "requested": 3529,
+      "validation": 1284,
+      "validation_positives": 103,
+      "validation_lexical_match": 1206,
+      "methods": {
+        "base": {
+          "pr_auc": 0.2579792355778644,
+          "roc_auc": 0.7738464194404938,
+          "matched_pr_auc": 0.22254377406181755
+        },
+        "labeled": {
+          "pr_auc": 0.2518426765929066,
+          "roc_auc": 0.7664148368586767,
+          "matched_pr_auc": 0.21650714065443832
+        },
+        "all": {
+          "pr_auc": 0.19990740709965032,
+          "roc_auc": 0.7247848211569922,
+          "matched_pr_auc": 0.16354633413439826,
+          "delta_vs_base_ci95": [
+            -0.11065239182320441,
+            -0.0157404607074301
+          ]
+        },
+        "random": {
+          "pr_auc": 0.19972276643997816,
+          "roc_auc": 0.7197537055153194,
+          "matched_pr_auc": 0.17607888696059532,
+          "mean_lexical_gap": 0.024256729889385265,
+          "within_0.1": 0.9392523364485982
+        }
+      }
+    }
+  },
+  "ranking_low_lexical": {
+    "lexical": {
+      "panels": 137,
+      "top1": 0.43366251610133116,
+      "mrr": 0.5685907247783609
+    },
+    "full": {
+      "panels": 137,
+      "top1": 0.35036496350364965,
+      "mrr": 0.504558266145858
+    },
+    "random": {
+      "panels": 137,
+      "top1": 0.05905773059057716,
+      "mrr": 0.20285368237376544
+    }
+  }
+}
