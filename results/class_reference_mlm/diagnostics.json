@@ -1,0 +1,92 @@
+{
+  "reveal": {
+    "probe_delta_ci95": {
+      "ordinary": [
+        -0.06160174647098822,
+        0.01615186553072328
+      ],
+      "random": [
+        -0.005001623594376438,
+        0.014251366448354093
+      ],
+      "vector": [
+        -0.06188590924147658,
+        0.0158215462379632
+      ]
+    },
+    "vector_norm": [
+      0.0029876423068344593,
+      0.006026895251125097
+    ],
+    "recovery_condition_sensitivity": {
+      "0": {
+        "median_abs_ce_change_opposite": 0.00358774787501287,
+        "median_abs_ce_change_random": 0.0027074813842773438
+      },
+      "1": {
+        "median_abs_ce_change_opposite": 0.0028071138593885325,
+        "median_abs_ce_change_random": 0.0020659979021327435
+      }
+    }
+  },
+  "devign": {
+    "probe_delta_ci95": {
+      "ordinary": [
+        -0.007844930978413208,
+        0.0021397150875275936
+      ],
+      "random": [
+        0.0008702610317938786,
+        0.0043463662101543106
+      ],
+      "vector": [
+        -0.00544604250575573,
+        0.004771885134712735
+      ]
+    },
+    "vector_norm": [
+      0.004599879030138254,
+      0.005006721708923578
+    ],
+    "recovery_condition_sensitivity": {
+      "0": {
+        "median_abs_ce_change_opposite": 0.0024671052631579093,
+        "median_abs_ce_change_random": 0.002111660806756288
+      },
+      "1": {
+        "median_abs_ce_change_opposite": 0.0026335525512695412,
+        "median_abs_ce_change_random": 0.001959047819438786
+      }
+    }
+  },
+  "diversevul": {
+    "probe_delta_ci95": {
+      "ordinary": [
+        -0.0025961706174572417,
+        0.0009985971176757057
+      ],
+      "random": [
+        -0.0005847539612508813,
+        0.000328865415521897
+      ],
+      "vector": [
+        -0.002557405918066628,
+        0.0009512295903627308
+      ]
+    },
+    "vector_norm": [
+      0.002628966001793742,
+      0.004620908759534359
+    ],
+    "recovery_condition_sensitivity": {
+      "0": {
+        "median_abs_ce_change_opposite": 0.0033968035131692886,
+        "median_abs_ce_change_random": 0.0025686645507811967
+      },
+      "1": {
+        "median_abs_ce_change_opposite": 0.0020281693031047876,
+        "median_abs_ce_change_random": 0.0024669591118307577
+      }
+    }
+  }
+}

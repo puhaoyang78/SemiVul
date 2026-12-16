@@ -11,13 +11,24 @@ from src.model import optimize, pad_inputs
 
 
 def bce_risks(positive, negative, unlabeled, prior, *, balanced=False):
+    def costs(scores):
+        return F.softplus(-scores), F.softplus(scores)
+
+    return conditional_risks(costs(positive), costs(negative), costs(unlabeled), prior, balanced=balanced)
+
+
+def conditional_risks(positive, negative, unlabeled, prior, *, balanced=False):
+    """PN, PU and NU risks from paired per-function positive and negative costs."""
+    p1, p0 = positive
+    n1, n0 = negative
+    u1, u0 = unlabeled
     weight = .5 if balanced else prior
-    positive_risk = weight * F.softplus(-positive).mean()
-    negative_risk = (1 - weight) * F.softplus(negative).mean()
+    positive_risk = weight * p1.mean()
+    negative_risk = (1 - weight) * n0.mean()
     risks = {'pn': positive_risk + negative_risk}
-    if unlabeled.numel():
-        pu_correction = F.softplus(unlabeled).mean() - prior * F.softplus(positive).mean()
-        nu_correction = F.softplus(-unlabeled).mean() - (1 - prior) * F.softplus(-negative).mean()
+    if u1.numel():
+        pu_correction = u0.mean() - prior * p0.mean()
+        nu_correction = u1.mean() - (1 - prior) * n1.mean()
         # Change the class weights only after subtracting the true mixture component.
         pu = pu_correction.relu() * (.5 / (1 - prior)) if balanced else pu_correction.relu()
         nu = nu_correction.relu() * (.5 / prior) if balanced else nu_correction.relu()
