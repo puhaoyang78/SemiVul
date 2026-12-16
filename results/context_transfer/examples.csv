@@ -1,0 +1,23 @@
+dataset,case,project,pair,row,target_position,window,target,alternative,other_target_occurrences,local_top1,full_top1,L_gap,All_gap,All_cls_gap
+reveal,context_rescue,chrome,0,22405,96,' ;\n if (<mask> == NULL ) {',' arg',' cur',4,0,1,18.706457138061523,21.705608367919922,-0.5129904747009277
+reveal,context_rescue,chrome,0,18660,60,' ;\n if (<mask> == NULL ) {',' cur',' arg',7,0,1,16.428466796875,14.748456954956055,0.7046761512756348
+reveal,corpus_gain,debian,33,16300,41,'if_fail (<mask> != NULL ) ;',' server',' protocol',2,0,0,-0.31708621978759766,0.15734291076660156,2.385387420654297
+reveal,corpus_gain,debian,33,10325,27,'if_fail (<mask> != NULL ) ;',' protocol',' server',2,0,1,8.932718276977539,8.49163818359375,-1.3490346670150757
+reveal,context_harm,debian,52,21119,84,' ;\n s -><mask> = buf ;\n',' buf',' data',4,1,0,-2.307478904724121,0.040465354919433594,0.4980959892272949
+reveal,context_harm,debian,52,1796,88,' ;\n s -><mask> = buf ;\n',' data',' buf',4,0,1,4.377782821655273,1.7684154510498047,-0.8942470550537109
+devign,context_rescue,FFmpeg,0,8882,152,'    <mask> (st->cod',' switch',' if',0,0,1,11.598390579223633,11.850725173950195,-7.871399402618408
+devign,context_rescue,FFmpeg,0,15280,417,'    <mask> (st->cod',' if',' switch',3,0,1,14.892970085144043,14.214838027954102,7.938374042510986
+devign,corpus_gain,FFmpeg,17,24897,406,"' AV_LOG_<mask>, ""get_'",'ERROR','DEBUG',1,0,1,7.07685661315918,6.409669876098633,-3.4336273670196533
+devign,corpus_gain,FFmpeg,17,9350,292,"' AV_LOG_<mask>, ""get_'",'DEBUG','ERROR',0,1,1,-0.3948078155517578,0.41011619567871094,3.6914265155792236
+devign,corpus_regression,qemu,13,15835,43,'\n\n   <mask>_float_ex',' set',' clear',0,0,0,2.324796676635742,2.5330543518066406,2.269117593765259
+devign,corpus_regression,qemu,13,19000,42,'\n\n   <mask>_float_ex',' clear',' set',0,0,0,0.0708932876586914,-1.0710229873657227,-2.3600945472717285
+devign,context_harm,FFmpeg,37,20782,113,'    int<mask> = -1;',' entries',' ret',0,0,0,-2.595484733581543,-0.12269878387451172,0.8818061351776123
+devign,context_harm,FFmpeg,37,7671,257,'    int<mask> = -1;',' ret',' entries',0,1,0,6.421478271484375,3.1039953231811523,-1.1441302299499512
+diversevul,context_rescue,vim,0,149528,31,"'_u\t*<mask>,\n  '",'cmd','ptr',3,0,1,13.445812225341797,14.969317436218262,2.720165729522705
+diversevul,context_rescue,vim,0,236442,30,"'_u\t*<mask>,\n  '",'ptr','cmd',9,0,1,16.560108184814453,16.017486572265625,-2.604248523712158
+diversevul,corpus_gain,linux,74,278838,173,'ci_dev_<mask>(hdev);','put','lock',1,0,0,-0.33905792236328125,0.06424713134765625,-4.503326892852783
+diversevul,corpus_gain,linux,74,295971,137,'ci_dev_<mask>(hdev);','lock','put',1,0,1,4.41851806640625,2.9365882873535156,4.688261985778809
+diversevul,corpus_regression,samba,43,183526,432,"' = ldb_<mask>(ldb,'",'request','search',1,0,0,1.0523090362548828,0.7336025238037109,-6.267664909362793
+diversevul,corpus_regression,samba,43,301958,292,"' = ldb_<mask>(ldb,'",'search','request',0,0,0,0.17943286895751953,-0.34976959228515625,5.696955680847168
+diversevul,context_harm,libgit2,127,285809,414,'git_stream_<mask>(t->io','write','free',2,0,1,8.172567367553711,8.646208763122559,-0.4051215648651123
+diversevul,context_harm,libgit2,127,16294,91,'git_stream_<mask>(t->io','free','write',0,1,0,0.6792688369750977,0.8665084838867188,0.7391899824142456

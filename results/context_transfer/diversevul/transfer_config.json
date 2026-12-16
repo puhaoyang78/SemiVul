@@ -1,0 +1,28 @@
+{
+  "seed": 42,
+  "validation_cap": 4096,
+  "train_cap": 2048,
+  "anchor": "clean sampled 5% positives and negatives, equal class centroids with leave-one-out anchors",
+  "checkpoints": {
+    "raw": "/home/PublicData/PHY-data/resource/codebert-base",
+    "L": "results/pnu_tapt/diversevul/seed42/label5/labeled/mlm",
+    "U": "results/pnu_tapt/diversevul/seed42/label5/mlm",
+    "All": "results/pnu_representativeness/diversevul/seed42/label5/mlm",
+    "raw_pn5": "results/pnu_rank/diversevul/seed42/label5/pn",
+    "L_pn5": "results/pnu_tapt/diversevul/seed42/label5/labeled/tapt_pn",
+    "U_pn5": "results/pnu_tapt/diversevul/seed42/label5/tapt_pn",
+    "All_pn5": "results/pnu_representativeness/diversevul/seed42/label5/random/pn",
+    "All_pn10": "results/pnu_representativeness/diversevul/seed42/label10/pn",
+    "raw_pnu5": "results/pnu_rank/diversevul/seed42/label5/pnu",
+    "L_pnu5": "results/pnu_tapt/diversevul/seed42/label5/labeled/tapt_pnu",
+    "U_pnu5": "results/pnu_tapt/diversevul/seed42/label5/tapt_pnu",
+    "All_pnu5": "results/pnu_representativeness/diversevul/seed42/label5/random/pnu",
+    "All_pnu10": "results/pnu_representativeness/diversevul/seed42/label10/pnu",
+    "All5": "results/mlm_pnu/diversevul/seed42/label5/staged/mlm",
+    "All5_pn5": "results/pnu_representation/diversevul/seed42/label5/mlm5_full_pn",
+    "All5_pnu5": "results/mlm_pnu/diversevul/seed42/label5/staged/pnu_original_steps/pnu",
+    "raw_pn10": "results/pretrain_diagnosis/diversevul/raw10",
+    "raw_full": "results/baseline_reproduction/unified/diversevul/seed42/full",
+    "All_full": "results/pnu_representativeness/diversevul/seed42/label100/full"
+  }
+}

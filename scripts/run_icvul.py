@@ -26,9 +26,9 @@ def write_json(path, value):
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + '\n', encoding='utf-8')
 
 
-def write_csv(path, header, rows):
+def write_csv(path, header, rows, *, lineterminator='\r\n'):
     with path.open('w', newline='', encoding='utf-8') as stream:
-        writer = csv.writer(stream)
+        writer = csv.writer(stream, lineterminator=lineterminator)
         writer.writerow(header)
         writer.writerows(rows)
 
