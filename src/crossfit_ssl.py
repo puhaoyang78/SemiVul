@@ -23,8 +23,12 @@ def logit_gap(logits):
     return logits[:, 1] - logits[:, 0]
 
 
-def soft_risk(logits, target, weights=None):
-    cost = F.binary_cross_entropy_with_logits(logits, target, reduction='none')
+def soft_risk(logits, target, weights=None, *, bounded=False):
+    if bounded:
+        p = logits.sigmoid()
+        cost = 2 * (target * (1 - p).square() + (1 - target) * p.square())
+    else:
+        cost = F.binary_cross_entropy_with_logits(logits, target, reduction='none')
     return cost.mean() if weights is None else (cost * weights).sum()
 
 
@@ -79,16 +83,24 @@ def prediction_risk(arm, logits, projection, y, prior, q_l, q_u, pnu_mode, ema):
         stats['lambda'] = .5
         return (risks['pn'] + risks[pnu_mode]) / 2, stats
 
-    u_risk = soft_risk(unlabeled, q_u)
-    corr = labeled.new_zeros(()) if arm == 'B2' else soft_risk(labeled, q_l, weights)
+    bounded = arm in ('B7', 'B8', 'B9')
+    corrected = arm not in ('B2', 'B8')
+    u_risk = soft_risk(unlabeled, q_u, bounded=bounded)
+    corr = soft_risk(labeled, q_l, weights, bounded=bounded) if corrected else labeled.new_zeros(())
     weight = ema.weight() if arm == 'B5' else .5
     with torch.no_grad():
         h_l, h_u = projection[:n], projection[n:]
         p_l, p_u = labeled.sigmoid(), unlabeled.sigmoid()
         g = projection_gradient(h_l, (p_l - y) * weights)
-        d = projection_gradient(h_u, (p_u - q_u) / len(q_u))
-        if arm != 'B2':
-            d = d - projection_gradient(h_l, (p_l - q_l) * weights)
+        u_residual = (p_u - q_u) / len(q_u)
+        if bounded:
+            u_residual = u_residual * (4 * p_u * (1 - p_u))
+        d = projection_gradient(h_u, u_residual)
+        if corrected:
+            l_residual = (p_l - q_l) * weights
+            if bounded:
+                l_residual = l_residual * (4 * p_l * (1 - p_l))
+            d = d - projection_gradient(h_l, l_residual)
         if arm == 'B5':
             ema.update(g, d)
         g_norm, d_norm = g.norm(), d.norm()

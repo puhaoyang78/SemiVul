@@ -11,6 +11,7 @@ from torch.utils.checkpoint import checkpoint
 
 from scripts.crossfit_ssl_data import CrossFitData, auxiliary_predictions, metrics, pooled_teacher
 from scripts.run_baseline_benchmarks import load_model, protocol, save
+from scripts.run_crossfit_risk import shuffled_indices
 from scripts.run_icvul import write_csv, write_json
 from scripts.run_pnu import DATASETS
 from scripts.run_pnu_representation import read
@@ -20,7 +21,8 @@ from src.pnu import sample_schedule
 
 ROOT = Path('results/crossfit_ssl')
 DISTILL = ('A5', 'A6', 'A7', 'A8')
-RISK = tuple(f'B{i}' for i in range(7))
+RISK = tuple(f'B{i}' for i in range(10))
+BOUNDED = RISK[7:]
 BATCH = 32
 
 
@@ -138,6 +140,12 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
     directory = output / arm
     directory.mkdir(exist_ok=True)
     decision = directory / 'final.json'
+    if arm in BOUNDED:
+        cfg = dict(cfg, auxiliary_loss='twice_expected_bernoulli_squared_error',
+                   correction='none' if arm == 'B8' else 'out_of_fold',
+                   unlabeled_pairing='within_batch_derangement' if arm == 'B9' else 'same_function')
+        if arm == 'B9':
+            cfg['pairing_seed_start'] = cfg['seed'] + 3
     protocol(directory, cfg)
     if decision.is_file():
         return read(decision)
@@ -185,12 +193,15 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
             batch_ids = labeled[s] if arm == 'B0' else np.r_[labeled[s], unlabeled[s]]
             y = torch.tensor([data.labels[i] for i in labeled[s]], dtype=torch.float32, device=data.device)
             q_l = q_u = None
-            if arm in ('B3', 'B4', 'B5', 'B6'):
-                key = {'B3': 'in', 'B4': 'fold', 'B5': 'fold', 'B6': 'enhanced'}[arm]
+            if arm not in ('B0', 'B1', 'B2', 'B8'):
+                key = {'B3': 'in', 'B6': 'enhanced'}.get(arm, 'fold')
                 q_l = torch.from_numpy(targets[f'l_{key}'][[data.pos_l[i] for i in labeled[s]]]).to(data.device)
-            if arm in ('B2', 'B3', 'B4', 'B5', 'B6'):
+            if arm not in ('B0', 'B1'):
                 key = 'enhanced' if arm == 'B6' else 'native'
-                q_u = torch.from_numpy(targets[f'u_{key}'][[data.pos_u[i] for i in unlabeled[s]]]).to(data.device)
+                u_targets = targets[f'u_{key}'][[data.pos_u[i] for i in unlabeled[s]]]
+                if arm == 'B9':
+                    u_targets = u_targets[shuffled_indices(len(u_targets), cfg['pairing_seed_start'] + s)]
+                q_u = torch.from_numpy(u_targets).to(data.device)
         batch = pad_inputs(data.tokenizer, data.inputs, batch_ids).to(data.device)
         with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
             cls, logits, representation, h = forward(model, batch, cfg['micro_batch'])

@@ -1,19 +1,22 @@
 """Summarize completed cross-fitted experiments without reading the test split."""
 
 import argparse
-from math import ceil, isfinite
+from math import ceil, exp, isfinite
 from pathlib import Path
 
+import numpy as np
+
 from scripts.run_crossfit_risk import ROOT as RISK_CACHE
-from scripts.run_crossfit_ssl import DATASETS, ROOT
+from scripts.run_crossfit_ssl import BOUNDED, DATASETS, RISK, ROOT
 from scripts.run_icvul import write_csv
 from scripts.run_pnu_representation import read
 from src.evaluation import CLASSIFICATION_METRICS
 
-ARMS = {'distill': tuple(f'A{i}' for i in range(9)), 'risk': tuple(f'B{i}' for i in range(7))}
+ARMS = {'distill': tuple(f'A{i}' for i in range(9)), 'risk': RISK}
+BOUNDED_COMPARISON = ('B0', 'B4', *BOUNDED)
 PAIRS = [('A5', 'A3'), ('A6', 'A5'), ('A7', 'A3'), ('A7', 'A4'), ('A7', 'A8'),
          ('A7', 'A0'), ('A7', 'A5'), ('A7', 'A6'), ('B4', 'B0'), ('B4', 'B1'), ('B4', 'B2'),
-         ('B4', 'B3'), ('B5', 'B4'), ('B6', 'B4')]
+         ('B4', 'B3'), ('B5', 'B4'), ('B6', 'B4'), ('B7', 'B0'), ('B7', 'B4'), ('B7', 'B8'), ('B7', 'B9')]
 
 
 def collect(root):
@@ -68,11 +71,51 @@ def verify_complete(root):
                 or usage['labeled_draws'] != (steps*16 if arm.startswith('B') else 0)
                 or usage['label_ignored_draws'] != (steps*32 if arm == 'A8' else 0)):
             raise ValueError(f'Mismatched budget or stage selection for {dataset}/{arm}')
+        if arm in BOUNDED:
+            directory = root / dataset / 'risk'
+            cfg = read(directory / arm / 'config.json')
+            source = read(directory / 'B4/config.json')
+            b4_usage = results[dataset, 'B4']['usage']
+            if ({k: cfg[k] for k in source} != source
+                    or usage['unpadded_tokens'] != b4_usage['unpadded_tokens']
+                    or [q['padded_tokens'] for q in usage['quarter_means']]
+                    != [q['padded_tokens'] for q in b4_usage['quarter_means']]):
+                raise ValueError(f'Bounded risk protocol or sample exposure differs from B4 for {dataset}/{arm}')
     print(f'Verified all {len(results)} groups, budgets, model selections and deployable checkpoints', flush=True)
+
+
+def bounded_stages(root, results):
+    metrics = ('pr_auc', 'roc_auc', 'mcc', 'f1', 'brier', 'mean_probability', 'threshold')
+    diagnostics = ('supervised', 'u_risk', 'correction', 'loss', 'g_norm', 'd_norm', 'effective_aux_ratio',
+                   'gradient_cosine', 'gradient_norm', 'max_abs_logit', 'extreme_fraction',
+                   'negative_aux', 'negative_objective')
+    fields = ('dataset', 'arm', 'training_percent', 'step', 'selected', 'last', *metrics,
+              'validation_extreme_fraction', 'validation_extreme_low', 'validation_extreme_high', *diagnostics)
+    rows = []
+    lower = 1 / (1 + exp(10))
+    for ds in DATASETS:
+        for arm in BOUNDED_COMPARISON:
+            result = results.get((ds, arm))
+            if not result:
+                continue
+            for phase, quarter in zip(result['validation'], result['usage']['quarter_means'], strict=True):
+                step = phase['step']
+                scores = root / ds / 'risk' / arm / f'update_{step}' / 'validation.npy'
+                extremes = (None, None, None)
+                if scores.is_file():
+                    p = np.load(scores)
+                    low, high = float(np.mean(p <= lower)), float(np.mean(p >= 1 - lower))
+                    extremes = (low + high, low, high)
+                rows.append((ds, arm, phase['training_percent'], step, phase == result['selected'],
+                             phase == result['last'], *(phase[k] for k in metrics), *extremes,
+                             *(quarter.get(k) for k in diagnostics)))
+    if rows:
+        write_csv(root / 'bounded_stages.csv', fields, rows, lineterminator='\n')
 
 
 def summarize(root=ROOT):
     results, status = collect(root)
+    bounded_stages(root, results)
     if results:
         rows = [dict(dataset=dataset, arm=arm, stage=kind, **result[kind])
                 for (dataset, arm), result in results.items() for kind in ('selected', 'last')]
@@ -85,7 +128,7 @@ def summarize(root=ROOT):
             if (dataset, arm) in results and (dataset, reference) in results:
                 a, b = (results[dataset, key]['selected'] for key in (arm, reference))
                 contrasts.append(dict(dataset=dataset, arm=arm, reference=reference,
-                                      **{m: a[m] - b[m] for m in CLASSIFICATION_METRICS}))
+                                      **{m: a[m] - b[m] for m in (*CLASSIFICATION_METRICS, 'brier')}))
     if contrasts:
         write_csv(root / 'contrasts.csv', tuple(contrasts[0]), (r.values() for r in contrasts), lineterminator='\n')
 
@@ -114,7 +157,7 @@ def summarize(root=ROOT):
         delta = {r['dataset']: r['pr_auc'] for r in contrasts if r['arm'] == arm and r['reference'] == ref}
         lines.append('| ' + ' | '.join([f'{arm} − {ref}'] + [f'{delta[d]:+.5f}' if d in delta else '—' for d in DATASETS]) + ' |')
     lines += ['', '下表按验证 PR-AUC 在已完成的各方向学生中取最高值。', '',
-              '| 数据集 | A3 教师 PR-AUC | 蒸馏学生最高值 | B0 PN PR-AUC | 风险方法 B2–B6 最高值 |',
+              '| 数据集 | A3 教师 PR-AUC | 蒸馏学生最高值 | B0 PN PR-AUC | 风险方法 B2–B9 最高值 |',
               '|---|---:|---:|---:|---:|']
     for ds in DATASETS:
         cells = []
@@ -124,7 +167,8 @@ def summarize(root=ROOT):
             cells.append(f"{best['selected']['pr_auc']:.5f} ({best['arm']})" if best else '—')
         lines.append('| ' + ' | '.join([ds, *cells]) + ' |')
     lines += ['', '## 训练动态与推理开销', '',
-              '单组 JSON 保存 25%、50%、75%、100% 的验证指标、选定阶段、末步结果、分段梯度和损失。', '',
+              '单组 JSON 保存 25%、50%、75%、100% 的验证指标、选定阶段、末步结果、分段梯度和损失。'
+              '[有界校正阶段表](bounded_stages.csv) 汇总 B0、B4、B7、B8、B9 的验证指标和梯度诊断。', '',
               '| 数据集 | 组别 | 训练秒数 | 参数量 | 推理毫秒／函数 |', '|---|---|---:|---:|---:|']
     for (dataset, arm), r in results.items():
         inference = r.get('inference')
@@ -160,7 +204,7 @@ def summarize(root=ROOT):
     lines += ['', '| 数据集 | 校正组 | 末段 λ | 末段辅助梯度比 | 负目标占比 | 最大绝对 logit |',
               '|---|---|---:|---:|---:|---:|']
     for ds in DATASETS:
-        for arm in ('B3', 'B4', 'B5', 'B6'):
+        for arm in ('B3', 'B4', 'B5', 'B6', *BOUNDED):
             result = results.get((ds, arm))
             if result:
                 phases = result['usage']['quarter_means']
