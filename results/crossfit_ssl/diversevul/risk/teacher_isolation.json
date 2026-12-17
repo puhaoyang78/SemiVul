@@ -1,0 +1,25 @@
+{
+  "auxiliary_folds": [
+    {
+      "encoder": "EA",
+      "head_training": 6513,
+      "heldout": 6514
+    },
+    {
+      "encoder": "EA",
+      "head_training": 6514,
+      "heldout": 6513
+    },
+    {
+      "encoder": "EB",
+      "head_training": 6513,
+      "heldout": 6513
+    },
+    {
+      "encoder": "EB",
+      "head_training": 6513,
+      "heldout": 6513
+    }
+  ],
+  "seconds": 226.53281621588394
+}
