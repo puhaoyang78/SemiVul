@@ -1,0 +1,131 @@
+"""Summarize completed cross-fitted experiments without reading the test split."""
+
+from scripts.run_crossfit_ssl import DATASETS, ROOT
+from scripts.run_icvul import write_csv
+from scripts.run_pnu_representation import read
+from src.evaluation import CLASSIFICATION_METRICS
+
+ARMS = {'distill': tuple(f'A{i}' for i in range(9)), 'risk': tuple(f'B{i}' for i in range(7))}
+PAIRS = [('A5', 'A3'), ('A6', 'A5'), ('A7', 'A3'), ('A7', 'A4'), ('A7', 'A8'),
+         ('A7', 'A0'), ('A7', 'A5'), ('A7', 'A6'), ('B4', 'B0'), ('B4', 'B1'), ('B4', 'B2'),
+         ('B4', 'B3'), ('B5', 'B4'), ('B6', 'B4')]
+
+
+def collect(root):
+    results, status = {}, {}
+    for dataset in DATASETS:
+        for idea, arms in ARMS.items():
+            for arm in arms:
+                run = root / dataset / idea / arm
+                final = run / 'final.json'
+                key = dataset, arm
+                if final.is_file():
+                    results[key] = read(final)
+                    status[key] = '完成'
+                elif (run / 'failure.json').is_file():
+                    failure = read(run / 'failure.json')
+                    status[key] = f"失败，更新 {failure['step']} 出现非有限值"
+                elif (run / 'validation.json').is_file():
+                    stage = read(run / 'validation.json')[-1]
+                    status[key] = f"已验证至 {stage['training_percent']}%"
+                else:
+                    status[key] = '等待完整结果'
+    return results, status
+
+
+def summarize(root=ROOT):
+    results, status = collect(root)
+    if results:
+        rows = [dict(dataset=dataset, arm=arm, stage=kind, **result[kind])
+                for (dataset, arm), result in results.items() for kind in ('selected', 'last')]
+        fields = ('dataset', 'arm', 'stage', 'step', 'threshold', *CLASSIFICATION_METRICS,
+                  'brier', 'mean_probability', 'teacher_kl', 'teacher_repr_mse', 'teacher_correlation')
+        write_csv(root / 'metrics.csv', fields, ((r.get(f) for f in fields) for r in rows), lineterminator='\n')
+    contrasts = []
+    for arm, reference in PAIRS:
+        for dataset in DATASETS:
+            if (dataset, arm) in results and (dataset, reference) in results:
+                a, b = (results[dataset, key]['selected'] for key in (arm, reference))
+                contrasts.append(dict(dataset=dataset, arm=arm, reference=reference,
+                                      **{m: a[m] - b[m] for m in CLASSIFICATION_METRICS}))
+    if contrasts:
+        write_csv(root / 'contrasts.csv', tuple(contrasts[0]), (r.values() for r in contrasts), lineterminator='\n')
+
+    lines = ['# 两个交叉拟合方案的验证结果', '',
+             f'已完成 {len(results)}/{len(status)} 个组别。表中选定阶段以验证 PR-AUC 决定，完整结果见 [指标表](metrics.csv)。', '']
+    for idea, arms in ARMS.items():
+        title = 'Idea 1 交叉判别蒸馏' if idea == 'distill' else 'Idea 2 交叉预测辅助风险'
+        lines += [f'## {title}', '', '| 数据集 | 组别 | 状态 | PR-AUC | ROC-AUC | MCC | F1 | Precision | Recall | 末步 PR-AUC |',
+                  '|---|---|---|---:|---:|---:|---:|---:|---:|---:|']
+        for dataset in DATASETS:
+            for arm in arms:
+                result = results.get((dataset, arm))
+                row = [dataset, arm, status[dataset, arm]]
+                if result:
+                    row[2] = f'[{row[2]}]({dataset}/{idea}/{arm}/final.json)'
+                    row += [f"{result['selected'][key]:.5f}" for key in ('pr_auc', 'roc_auc', 'mcc', 'f1', 'precision', 'recall')]
+                    row.append(f"{result['last']['pr_auc']:.5f}")
+                else:
+                    row += ['—'] * 7
+                lines.append('| ' + ' | '.join(row) + ' |')
+        lines.append('')
+
+    lines += ['## 消融与横向比较', '', '| 对照 | ReVeal ΔPR-AUC | Devign ΔPR-AUC | DiverseVul ΔPR-AUC |',
+              '|---|---:|---:|---:|']
+    for arm, ref in PAIRS:
+        delta = {r['dataset']: r['pr_auc'] for r in contrasts if r['arm'] == arm and r['reference'] == ref}
+        lines.append('| ' + ' | '.join([f'{arm} − {ref}'] + [f'{delta[d]:+.5f}' if d in delta else '—' for d in DATASETS]) + ' |')
+    lines += ['', '下表按验证 PR-AUC 在已完成的各方向学生中取最高值。', '',
+              '| 数据集 | A3 教师 PR-AUC | 蒸馏学生最高值 | B0 PN PR-AUC | 风险方法 B2–B6 最高值 |',
+              '|---|---:|---:|---:|---:|']
+    for ds in DATASETS:
+        cells = []
+        for block in (('A3',), ARMS['distill'][5:], ('B0',), ARMS['risk'][2:]):
+            candidates = [results[ds, arm] for arm in block if (ds, arm) in results]
+            best = max(candidates, key=lambda r: r['selected']['pr_auc']) if candidates else None
+            cells.append(f"{best['selected']['pr_auc']:.5f} ({best['arm']})" if best else '—')
+        lines.append('| ' + ' | '.join([ds, *cells]) + ' |')
+    lines += ['', '## 训练动态与推理开销', '',
+              '单组 JSON 保存 25%、50%、75%、100% 的验证指标、选定阶段、末步结果、分段梯度和损失。', '',
+              '| 数据集 | 组别 | 训练秒数 | 参数量 | 推理毫秒／函数 |', '|---|---|---:|---:|---:|']
+    for (dataset, arm), r in results.items():
+        inference = r.get('inference')
+        if inference:
+            duration = f"{r['usage']['seconds']:.1f}" if 'usage' in r else '—'
+            lines.append(f"| {dataset} | {arm} | {duration} | {inference['parameters']:,} | "
+                         f"{inference['latency_ms_per_function']:.3f} |")
+    lines += ['', '## 机制诊断', '',
+              '| 数据集 | 正向辅助预测 | 折外 PR-AUC | 验证 PR-AUC | 验证 Brier |', '|---|---|---:|---:|---:|']
+    for ds in DATASETS:
+        quality = root / ds / 'risk' / 'teacher_quality.json'
+        if quality.is_file():
+            q = read(quality)
+            for source, l in [('native', 'fold'), ('enhanced', 'enhanced')]:
+                v, fold = q['valid_' + source], q['labeled_' + l]
+                lines.append(f"| {ds} | {source} | {fold['pr_auc']:.5f} | {v['pr_auc']:.5f} | {v['brier']:.5f} |")
+    lines += ['', '| 数据集 | 校正组 | 末段 λ | 末段辅助梯度比 | 负目标占比 | 最大绝对 logit |',
+              '|---|---|---:|---:|---:|---:|']
+    for ds in DATASETS:
+        for arm in ('B3', 'B4', 'B5', 'B6'):
+            result = results.get((ds, arm))
+            if result:
+                phases = result['usage']['quarter_means']
+                end = phases[-1]
+                negative = sum(p['negative_objective'] * p['updates'] for p in phases) / result['usage']['steps']
+                maximum = max(p['max_abs_logit'] for p in phases)
+                lines.append(f"| {ds} | {arm} | {end['lambda_value']:.4f} | {end['effective_aux_ratio']:.4f} | "
+                             f"{negative:.2%} | {maximum:.2f} |")
+    lines += ['', '主要假设采用配对差值判断。', '']
+    for arm, ref, message in [('A7', 'A3', '联合蒸馏保留集成性能'), ('A7', 'A4', '联合蒸馏优于直接参数平均'),
+                              ('A7', 'A8', '额外未标记代码的蒸馏价值'), ('B4', 'B0', '折外校正相对监督的增益'),
+                              ('B4', 'B3', '严格折外预测相对训练内预测的增益'), ('B5', 'B4', '自适应权重的增益'),
+                              ('B6', 'B4', '增强教师的增益')]:
+        deltas = [r['pr_auc'] for r in contrasts if r['arm'] == arm and r['reference'] == ref]
+        if deltas:
+            lines.append(f'- {message}（{arm} − {ref}）在 {sum(x > 0 for x in deltas)}/{len(deltas)} 个已配对数据集为正，平均增量 {sum(deltas)/len(deltas):+.5f}。')
+    lines += ['', '单模型保存与加载检查见各组 `reload_exact`。比较仅使用种子 42 的验证集。', '']
+    (root / 'summary.md').write_text('\n'.join(lines), encoding='utf-8')
+
+
+if __name__ == '__main__':
+    summarize()

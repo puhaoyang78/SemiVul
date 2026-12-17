@@ -1,0 +1,32 @@
+{
+  "dataset": "reveal",
+  "arm": "A3",
+  "selected": {
+    "threshold": 0.09655871242284775,
+    "mcc": 0.2618700412028085,
+    "f1": 0.34146341463414637,
+    "precision": 0.30042918454935624,
+    "recall": 0.3954802259887006,
+    "roc_auc": 0.7548557688966719,
+    "pr_auc": 0.24353168282472232,
+    "brier": 0.0839806679216777,
+    "mean_probability": 0.0900614429461546
+  },
+  "last": {
+    "threshold": 0.09655871242284775,
+    "mcc": 0.2618700412028085,
+    "f1": 0.34146341463414637,
+    "precision": 0.30042918454935624,
+    "recall": 0.3954802259887006,
+    "roc_auc": 0.7548557688966719,
+    "pr_auc": 0.24353168282472232,
+    "brier": 0.0839806679216777,
+    "mean_probability": 0.0900614429461546
+  },
+  "inference": {
+    "parameters": 249294340,
+    "latency_ms_per_function": 3.7306434872637815,
+    "benchmark_count": 128
+  },
+  "source": "results/crossfit_probe/reveal/validation_predictions.csv"
+}

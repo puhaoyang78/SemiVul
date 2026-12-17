@@ -111,14 +111,19 @@ def train(model_path, tokenizer, inputs, labels, config, device, run_name, *, ch
     return optimize(model, loader, objective, config, device, run_name, checkpoints)
 
 
+def adamw_schedule(parameters, config):
+    optimizer = torch.optim.AdamW(parameters, lr=config['learning_rate'], weight_decay=config['weight_decay'])
+    schedule = (get_linear_schedule_with_warmup(optimizer, config['warmup_steps'], config['steps'])
+                if not config.get('constant_lr') else None)
+    return optimizer, schedule
+
+
 def optimize(model, loader, objective, config, device, run_name, checkpoints=None, *, grad_norms=None,
              clip_modules=None):
     steps = config['steps']
     accumulation = config.get('accumulation_steps', 1)
     model.train()
-    optimizer = torch.optim.AdamW(model.parameters(), lr=config['learning_rate'], weight_decay=config['weight_decay'])
-    schedule = (get_linear_schedule_with_warmup(optimizer, config['warmup_steps'], steps)
-                if not config.get('constant_lr') else None)
+    optimizer, schedule = adamw_schedule(model.parameters(), config)
     loss_sum = torch.zeros((), device=device)
     optimizer.zero_grad(set_to_none=True)
     for step, batch in enumerate(loader, 1):

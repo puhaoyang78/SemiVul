@@ -1,0 +1,33 @@
+{
+  "dataset": "reveal",
+  "arm": "A4",
+  "selected": {
+    "threshold": 0.08913692831993103,
+    "mcc": 0.2727838716830211,
+    "f1": 0.3473684210526316,
+    "precision": 0.25190839694656486,
+    "recall": 0.559322033898305,
+    "roc_auc": 0.7634728042195675,
+    "pr_auc": 0.24615324533599683,
+    "brier": 0.08604872208546607,
+    "mean_probability": 0.08763813501388182
+  },
+  "last": {
+    "threshold": 0.08913692831993103,
+    "mcc": 0.2727838716830211,
+    "f1": 0.3473684210526316,
+    "precision": 0.25190839694656486,
+    "recall": 0.559322033898305,
+    "roc_auc": 0.7634728042195675,
+    "pr_auc": 0.24615324533599683,
+    "brier": 0.08604872208546607,
+    "mean_probability": 0.08763813501388182
+  },
+  "checkpoint": "results/crossfit_ssl/reveal/distill/A4/model",
+  "reload_exact": true,
+  "inference": {
+    "parameters": 124647170,
+    "latency_ms_per_function": 1.88188771547478,
+    "benchmark_count": 128
+  }
+}
