@@ -1,9 +1,13 @@
 """Objectives for cross-fitted distillation and prediction-powered training."""
 
+from math import log
+
 import torch
 from torch.nn import functional as F
 
 from src.pnu import bce_risks
+
+STATE_ADAPTIVE = ('B10', 'B11', 'B12')
 
 
 def head_outputs(head, cls):
@@ -38,7 +42,7 @@ def prior_weights(y, prior):
 
 def projection_gradient(h, residual):
     """One signed row plus bias of the final two-output layer. The other row is its negative."""
-    return torch.cat((residual @ h.float(), residual.sum().reshape(1)))
+    return torch.cat((residual @ h.to(residual.dtype), residual.sum().reshape(1)))
 
 
 class PowerEMA:
@@ -67,7 +71,7 @@ class PowerEMA:
                  var=(1 - weight) * (s['var'] + weight * (dd @ dd)))
 
 
-def prediction_risk(arm, logits, projection, y, prior, q_l, q_u, pnu_mode, ema):
+def prediction_risk(arm, logits, projection, y, prior, q_l, q_u, pnu_mode, ema, class_error=None):
     z = logit_gap(logits)
     n = len(y)
     labeled, unlabeled = z[:n], z[n:]
@@ -85,22 +89,48 @@ def prediction_risk(arm, logits, projection, y, prior, q_l, q_u, pnu_mode, ema):
 
     bounded = arm in ('B7', 'B8', 'B9')
     corrected = arm not in ('B2', 'B8')
-    u_risk = soft_risk(unlabeled, q_u, bounded=bounded)
-    corr = soft_risk(labeled, q_l, weights, bounded=bounded) if corrected else labeled.new_zeros(())
+    state_adaptive = arm in STATE_ADAPTIVE
+    zero = labeled.new_zeros(())
+    u_risk = soft_risk(unlabeled, q_u, bounded=bounded) if q_u is not None else zero
+    if state_adaptive:
+        e = (q_l - y).abs() if class_error is None else class_error[y.long()]
+        m = (2 * y - 1) * labeled
+        phi = torch.where(m <= 0, 2 * log(2) - m, 2 * F.softplus(-m))
+        penalty = (e * phi * weights).sum()
+        corr = sup - penalty
+        stats['state_penalty'] = penalty.detach()
+    else:
+        corr = soft_risk(labeled, q_l, weights, bounded=bounded) if corrected else zero
     weight = ema.weight() if arm == 'B5' else .5
     with torch.no_grad():
         h_l, h_u = projection[:n], projection[n:]
         p_l, p_u = labeled.sigmoid(), unlabeled.sigmoid()
         g = projection_gradient(h_l, (p_l - y) * weights)
-        u_residual = (p_u - q_u) / len(q_u)
-        if bounded:
-            u_residual = u_residual * (4 * p_u * (1 - p_u))
-        d = projection_gradient(h_u, u_residual)
-        if corrected:
+        d = torch.zeros_like(g)
+        if q_u is not None:
+            u_residual = (p_u - q_u) / len(q_u)
+            if bounded:
+                u_residual = u_residual * (4 * p_u * (1 - p_u))
+            d = projection_gradient(h_u, u_residual)
+        if state_adaptive:
+            gate = (2 * (-m).sigmoid()).clamp_max(1)
+            residual = gate * (1 - 2 * y) * e
+            d = d + projection_gradient(h_l, residual * weights) - g
+            for value, name in ((1, 'positive'), (0, 'negative')):
+                mask = y == value
+                stats[f'{name}_teacher_error'] = e[mask].mean()
+                stats[f'{name}_gate'] = gate[mask].mean()
+                stats[f'{name}_correction_strength'] = .5 * residual[mask].abs().mean()
+        elif corrected:
             l_residual = (p_l - q_l) * weights
             if bounded:
                 l_residual = l_residual * (4 * p_l * (1 - p_l))
             d = d - projection_gradient(h_l, l_residual)
+            if arm == 'B13':
+                for value, name in ((1, 'positive'), (0, 'negative')):
+                    mask = y == value
+                    stats[f'{name}_teacher_error'] = (q_l[mask] - y[mask]).abs().mean()
+                    stats[f'{name}_correction_strength'] = .5 * (p_l[mask] - q_l[mask]).abs().mean()
         if arm == 'B5':
             ema.update(g, d)
         g_norm, d_norm = g.norm(), d.norm()
@@ -109,4 +139,5 @@ def prediction_risk(arm, logits, projection, y, prior, q_l, q_u, pnu_mode, ema):
                      gradient_cosine=(g @ d) / (g_norm * d_norm).clamp_min(1e-12),
                      effective_aux_ratio=weight * d_norm / g_norm.clamp_min(1e-12),
                      negative_aux=(u_risk.detach() < corr.detach()).float())
-    return sup + weight * (u_risk - corr), stats
+    loss = .5 * (sup + penalty + u_risk) if state_adaptive else sup + weight * (u_risk - corr)
+    return loss, stats

@@ -15,14 +15,16 @@ from scripts.run_crossfit_risk import shuffled_indices
 from scripts.run_icvul import write_csv, write_json
 from scripts.run_pnu import DATASETS
 from scripts.run_pnu_representation import read
-from src.crossfit_ssl import PowerEMA, distillation, head_outputs, prediction_risk
+from src.crossfit_ssl import STATE_ADAPTIVE, PowerEMA, distillation, head_outputs, prediction_risk
 from src.model import adamw_schedule, batches, pad_inputs, predict, tokenize
 from src.pnu import sample_schedule
 
 ROOT = Path('results/crossfit_ssl')
 DISTILL = ('A5', 'A6', 'A7', 'A8')
-RISK = tuple(f'B{i}' for i in range(10))
-BOUNDED = RISK[7:]
+RISK = tuple(f'B{i}' for i in range(14))
+BOUNDED = RISK[7:10]
+STATE_EXPERIMENT = (*STATE_ADAPTIVE, 'B13')
+NO_U = ('A8', 'B0', 'B11')
 BATCH = 32
 
 
@@ -140,12 +142,22 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
     directory = output / arm
     directory.mkdir(exist_ok=True)
     decision = directory / 'final.json'
+    class_error = None
     if arm in BOUNDED:
         cfg = dict(cfg, auxiliary_loss='twice_expected_bernoulli_squared_error',
                    correction='none' if arm == 'B8' else 'out_of_fold',
                    unlabeled_pairing='within_batch_derangement' if arm == 'B9' else 'same_function')
-        if arm == 'B9':
-            cfg['pairing_seed_start'] = cfg['seed'] + 3
+    if arm in STATE_EXPERIMENT:
+        cfg = dict(cfg, auxiliary_loss='none' if arm == 'B11' else 'soft_bce',
+                   correction={'B12': 'state_adaptive_class_mean', 'B13': 'out_of_fold'}.get(arm, 'state_adaptive'),
+                   unlabeled_pairing={'B11': 'none', 'B13': 'within_batch_derangement'}.get(arm, 'same_function'))
+        if arm == 'B12':
+            errors = np.abs(targets['l_fold'] - data.y_labeled)
+            means = [float(errors[data.y_labeled == y].mean()) for y in (0, 1)]
+            cfg['class_mean_oof_error'] = dict(negative=means[0], positive=means[1])
+            class_error = torch.tensor(means, dtype=torch.float32, device=data.device)
+    if arm in ('B9', 'B13'):
+        cfg['pairing_seed_start'] = cfg['seed'] + 3
     protocol(directory, cfg)
     if decision.is_file():
         return read(decision)
@@ -190,16 +202,16 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
             target_index = [lookup[i] for i in batch_ids]
             p, r = (torch.from_numpy(targets[f'{prefix}_{k}'][target_index]).to(data.device) for k in ('p', 'r'))
         else:
-            batch_ids = labeled[s] if arm == 'B0' else np.r_[labeled[s], unlabeled[s]]
+            batch_ids = labeled[s] if arm in NO_U else np.r_[labeled[s], unlabeled[s]]
             y = torch.tensor([data.labels[i] for i in labeled[s]], dtype=torch.float32, device=data.device)
             q_l = q_u = None
-            if arm not in ('B0', 'B1', 'B2', 'B8'):
+            if arm not in ('B0', 'B1', 'B2', 'B8', 'B12'):
                 key = {'B3': 'in', 'B6': 'enhanced'}.get(arm, 'fold')
                 q_l = torch.from_numpy(targets[f'l_{key}'][[data.pos_l[i] for i in labeled[s]]]).to(data.device)
-            if arm not in ('B0', 'B1'):
+            if arm not in NO_U and arm != 'B1':
                 key = 'enhanced' if arm == 'B6' else 'native'
                 u_targets = targets[f'u_{key}'][[data.pos_u[i] for i in unlabeled[s]]]
-                if arm == 'B9':
+                if arm in ('B9', 'B13'):
                     u_targets = u_targets[shuffled_indices(len(u_targets), cfg['pairing_seed_start'] + s)]
                 q_u = torch.from_numpy(u_targets).to(data.device)
         batch = pad_inputs(data.tokenizer, data.inputs, batch_ids).to(data.device)
@@ -208,7 +220,7 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
         if is_distill:
             loss, info = distill_loss(arm, cls, logits, representation, p, r)
         else:
-            loss, info = prediction_risk(arm, logits, h, y, prior, q_l, q_u, data.pnu_mode, ema)
+            loss, info = prediction_risk(arm, logits, h, y, prior, q_l, q_u, data.pnu_mode, ema, class_error)
         loss.backward()
         grad_norm = torch.nn.utils.clip_grad_norm_(parameters, 1.)
         log = dict(step=step, loss=loss.detach(), gradient_norm=grad_norm.detach(), negative_objective=(loss.detach() < 0).float(),
@@ -252,8 +264,8 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
     result = dict(dataset=data.dataset, arm=arm, selected=best, last=phases[-1], validation=phases,
                   checkpoint=str(selected), reload_exact=True, usage=dict(seconds=elapsed + perf_counter()-start,
                   steps=cfg['steps'], labeled_draws=0 if is_distill else cfg['steps']*16,
-                  unlabeled_draws=0 if arm in ('A8', 'B0') else cfg['steps']*32,
-                  unlabeled_distinct=int(np.unique(unlabeled).size) if arm not in ('A8', 'B0') else 0,
+                  unlabeled_draws=0 if arm in NO_U else cfg['steps']*32,
+                  unlabeled_distinct=0 if arm in NO_U else int(np.unique(unlabeled).size),
                   label_ignored_draws=cfg['steps']*32 if arm == 'A8' else 0,
                   unpadded_tokens=int(sum(r['tokens'] for r in history)), quarter_means=compact_history(history)),
                   inference=inference)

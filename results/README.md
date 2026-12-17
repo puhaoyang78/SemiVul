@@ -1,5 +1,13 @@
 # SemiVul 动机实验
 
+## 学生状态感知的折外预测校正
+
+B10–B13 的 12 组种子 42 实验已完成。B10 相对 B4 的最佳验证 PR-AUC 在 ReVeal、Devign、DiverseVul 分别变化 −0.05735、−0.00209、−0.01376，末步分别变化 −0.06286、+0.00615、+0.00369。DiverseVul 的末步极端验证预测从 47.25% 降为零。B4 在 12 个同进度比较中均高于原始 BCE 错配对照 B13。未标记损失和逐样本折外误差的收益随数据集变化。[完整分析](crossfit_ssl/README.md#状态感知折外校正结果) · [四阶段指标与逐类校正强度](crossfit_ssl/state_adaptive_stages.csv)
+
+## 测试集补测与基线汇总
+
+Idea 1 的 A0–A8 和 Idea 2 的 B0–B13 使用原测试集，检查点和阈值均已在验证集确定。另汇总了同划分、同 10% 标签预算的正式 PILOT、SSVD、Supervised 和 Standard SSL，以及已有的 MLM、PN、PNU 和全监督结果。DiverseVul 的 10% 正式 SSVD 缺少可用教师检查点，历史短程教师结果单列。[补测协议](crossfit_ssl/README.md#测试集补测) · [两个方向的测试指标](crossfit_ssl/test_metrics.csv) · [历史基线的测试指标](crossfit_ssl/historical_test.csv)
+
 ## 有界折外预测校正
 
 复用种子 42、10% 标记预算和原折外教师，在 ReVeal、Devign、DiverseVul 补齐 B7–B9 共九组验证实验。B7 的末段辅助梯度比相对 B4 分别从 9.40、0.72、68.18 降至 0.97、0.42、2.59。最佳阶段验证 PR-AUC 的变化分别为 −0.01596、+0.00392、−0.02078。B7 的最佳 PR-AUC 在三个数据集均高于打乱配对的 B9，相对无校正的 B8 增益不一致。DiverseVul 的 B7 仍有 71.19% 的末步验证预测落入极端负类区间。[完整对照与分析](crossfit_ssl/README.md#有界折外校正结果) · [四阶段指标与梯度统计](crossfit_ssl/bounded_stages.csv)
