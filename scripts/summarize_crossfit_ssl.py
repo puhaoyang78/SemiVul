@@ -94,15 +94,31 @@ def summarize(root=ROOT):
             duration = f"{r['usage']['seconds']:.1f}" if 'usage' in r else '—'
             lines.append(f"| {dataset} | {arm} | {duration} | {inference['parameters']:,} | "
                          f"{inference['latency_ms_per_function']:.3f} |")
-    lines += ['', '## 机制诊断', '',
-              '| 数据集 | 正向辅助预测 | 折外 PR-AUC | 验证 PR-AUC | 验证 Brier |', '|---|---|---:|---:|---:|']
+    lines += ['', '## 蒸馏诊断', '',
+              '| 数据集 | 组别 | 验证教师相关性 | 验证 KL | 验证判别 MSE | 末段 KL 梯度 | 末段 MSE 梯度 |',
+              '|---|---|---:|---:|---:|---:|---:|']
+    for ds in DATASETS:
+        for arm in ARMS['distill'][5:]:
+            result = results.get((ds, arm))
+            if result:
+                selected, end = result['selected'], result['usage']['quarter_means'][-1]
+                r = selected['teacher_correlation']
+                correlation = f'{r:.4f}' if r is not None else '—'
+                lines.append(f"| {ds} | {arm} | {correlation} | {selected['teacher_kl']:.5f} | "
+                             f"{selected['teacher_repr_mse']:.5f} | {end['cls_kl_gradient']:.5f} | "
+                             f"{end['cls_mse_gradient']:.5f} |")
+    lines += ['', '梯度为两个蒸馏分量各自在学生 CLS 处的范数。训练秒数按学生流程度量，教师准备独立于各学生对照。',
+              '', '## 预测辅助风险诊断', '',
+              '| 数据集 | 辅助预测 | 训练内 PR-AUC | 折外 PR-AUC | 验证 PR-AUC | 验证 Brier |',
+              '|---|---|---:|---:|---:|---:|']
     for ds in DATASETS:
         quality = root / ds / 'risk' / 'teacher_quality.json'
         if quality.is_file():
             q = read(quality)
             for source, l in [('native', 'fold'), ('enhanced', 'enhanced')]:
                 v, fold = q['valid_' + source], q['labeled_' + l]
-                lines.append(f"| {ds} | {source} | {fold['pr_auc']:.5f} | {v['pr_auc']:.5f} | {v['brier']:.5f} |")
+                inside = f"{q['labeled_in']['pr_auc']:.5f}" if source == 'native' else '—'
+                lines.append(f"| {ds} | {source} | {inside} | {fold['pr_auc']:.5f} | {v['pr_auc']:.5f} | {v['brier']:.5f} |")
     lines += ['', '| 数据集 | 校正组 | 末段 λ | 末段辅助梯度比 | 负目标占比 | 最大绝对 logit |',
               '|---|---|---:|---:|---:|---:|']
     for ds in DATASETS:
@@ -123,6 +139,13 @@ def summarize(root=ROOT):
         deltas = [r['pr_auc'] for r in contrasts if r['arm'] == arm and r['reference'] == ref]
         if deltas:
             lines.append(f'- {message}（{arm} − {ref}）在 {sum(x > 0 for x in deltas)}/{len(deltas)} 个已配对数据集为正，平均增量 {sum(deltas)/len(deltas):+.5f}。')
+    for ds in DATASETS:
+        risk = results.get((ds, 'B4'))
+        if risk:
+            q = risk['usage']['quarter_means'][-1]
+            lines.append(f"- {ds} 的 B4 末段共有 {q['negative_objective']:.1%} 更新为负目标，辅助梯度与监督梯度的范数比"
+                         f"均值为 {q['effective_aux_ratio']:.2f}，验证选定值到末步的 PR-AUC 变化为 "
+                         f"{risk['last']['pr_auc'] - risk['selected']['pr_auc']:+.5f}。")
     lines += ['', '单模型保存与加载检查见各组 `reload_exact`。比较仅使用种子 42 的验证集。', '']
     (root / 'summary.md').write_text('\n'.join(lines), encoding='utf-8')
 

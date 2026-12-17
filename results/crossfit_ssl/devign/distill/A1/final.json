@@ -1,0 +1,28 @@
+{
+  "dataset": "devign",
+  "arm": "A1",
+  "selected": {
+    "threshold": 0.5249426960945129,
+    "mcc": 0.11898902612302296,
+    "f1": 0.06217616580310881,
+    "precision": 0.9230769230769231,
+    "recall": 0.032171581769437,
+    "roc_auc": 0.5210651587583578,
+    "pr_auc": 0.5090237407873779,
+    "brier": 0.24759068742744433,
+    "mean_probability": 0.45556997591542087
+  },
+  "last": {
+    "threshold": 0.5249426960945129,
+    "mcc": 0.11898902612302296,
+    "f1": 0.06217616580310881,
+    "precision": 0.9230769230769231,
+    "recall": 0.032171581769437,
+    "roc_auc": 0.5210651587583578,
+    "pr_auc": 0.5090237407873779,
+    "brier": 0.24759068742744433,
+    "mean_probability": 0.45556997591542087
+  },
+  "inference": null,
+  "source": "results/crossfit_probe/devign/validation_predictions.csv"
+}
