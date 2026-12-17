@@ -1,0 +1,28 @@
+{
+  "dataset": "diversevul",
+  "arm": "A0",
+  "selected": {
+    "threshold": 0.2639786899089813,
+    "mcc": 0.12673839469115647,
+    "f1": 0.15739099610067353,
+    "precision": 0.21062618595825428,
+    "recall": 0.12563667232597622,
+    "roc_auc": 0.5605761231139856,
+    "pr_auc": 0.09915191379970081,
+    "brier": 0.05952297042971919,
+    "mean_probability": 0.02467814235121864
+  },
+  "last": {
+    "threshold": 0.2639786899089813,
+    "mcc": 0.12673839469115647,
+    "f1": 0.15739099610067353,
+    "precision": 0.21062618595825428,
+    "recall": 0.12563667232597622,
+    "roc_auc": 0.5605761231139856,
+    "pr_auc": 0.09915191379970081,
+    "brier": 0.05952297042971919,
+    "mean_probability": 0.02467814235121864
+  },
+  "inference": null,
+  "source": "results/crossfit_probe/diversevul/validation_predictions.csv"
+}

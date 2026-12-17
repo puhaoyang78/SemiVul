@@ -1,5 +1,10 @@
 """Summarize completed cross-fitted experiments without reading the test split."""
 
+import argparse
+from math import ceil, isfinite
+from pathlib import Path
+
+from scripts.run_crossfit_risk import ROOT as RISK_CACHE
 from scripts.run_crossfit_ssl import DATASETS, ROOT
 from scripts.run_icvul import write_csv
 from scripts.run_pnu_representation import read
@@ -31,6 +36,39 @@ def collect(root):
                 else:
                     status[key] = '等待完整结果'
     return results, status
+
+
+def verify_complete(root):
+    results, status = collect(root)
+    if len(results) != len(status):
+        missing = [f'{dataset}/{arm}' for dataset, arm in status if (dataset, arm) not in results]
+        raise ValueError('Incomplete matrix: ' + ', '.join(missing))
+    for (dataset, arm), result in results.items():
+        if (result['dataset'], result['arm']) != (dataset, arm):
+            raise ValueError(f'Mismatched result provenance for {dataset}/{arm}')
+        if arm in ('A0', 'A1', 'A2', 'A3'):
+            if arm == 'A3' and read(root / dataset / 'distill/pooled_teacher/replay.json')['max_probability_difference'] != 0:
+                raise ValueError(f'Pooled-teacher replay differs for {dataset}')
+            continue
+        saved = Path(result['checkpoint'])
+        if not result['reload_exact'] or not all((saved / p).is_file() for p in
+                ('model.safetensors', 'config.json', 'tokenizer.json', 'decision.json')):
+            raise ValueError(f'Incomplete standalone checkpoint in {saved}')
+        if arm == 'A4':
+            continue
+        pool = read(RISK_CACHE / dataset / 'config.json')['unlabeled_count']
+        steps = ceil(pool / 32)
+        phases, usage = result['validation'], result['usage']
+        uses_u = arm not in ('A8', 'B0')
+        if ([p['training_percent'] for p in phases] != [25, 50, 75, 100]
+                or not all(isfinite(p['pr_auc']) for p in phases)
+                or result['selected'] != max(phases, key=lambda p: p['pr_auc']) or result['last'] != phases[-1]
+                or usage['steps'] != steps or usage['unlabeled_distinct'] != (pool if uses_u else 0)
+                or usage['unlabeled_draws'] != (steps*32 if uses_u else 0)
+                or usage['labeled_draws'] != (steps*16 if arm.startswith('B') else 0)
+                or usage['label_ignored_draws'] != (steps*32 if arm == 'A8' else 0)):
+            raise ValueError(f'Mismatched budget or stage selection for {dataset}/{arm}')
+    print(f'Verified all {len(results)} groups, budgets, model selections and deployable checkpoints', flush=True)
 
 
 def summarize(root=ROOT):
@@ -151,4 +189,9 @@ def summarize(root=ROOT):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--verify-complete', action='store_true')
+    args = parser.parse_args()
     summarize()
+    if args.verify_complete:
+        verify_complete(ROOT)
