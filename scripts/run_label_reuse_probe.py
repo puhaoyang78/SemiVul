@@ -20,15 +20,18 @@ ROOT = Path('results/label_reuse_probe')
 METRICS = ('pr_auc', 'roc_auc', 'mcc')
 
 
-def load_features(archive, expected, positions, out, encoder, tokenizer, inputs, cfg, device):
+def load_features(archives, positions, out, encoder, tokenizer, inputs, cfg, device):
     features = {}
-    if archive.is_file():
+    for archive, expected in archives:
+        if not archive.is_file():
+            continue
         with np.load(archive) as data:
             cached = data['positions']
             if not np.array_equal(cached, expected):
                 raise ValueError(f'Archived positions differ in {archive}')
             indices = np.searchsorted(cached, positions)
-            indices = {i: j for i, j in zip(positions, indices, strict=True) if j < len(cached) and cached[j] == i}
+            indices = {i: j for i, j in zip(positions, indices, strict=True)
+                       if i not in features and j < len(cached) and cached[j] == i}
             vectors = data['vectors'][list(indices.values())]
             if vectors.shape != (len(indices), 768) or not np.isfinite(vectors).all():
                 raise ValueError(f'Invalid CLS vectors in {archive}')
@@ -92,7 +95,7 @@ def run(dataset, device):
                        threshold='validation max MCC', decision_metric='validation pr_auc'))
     results, exposure = [], {}
     for name, (encoder, archive, expected) in sources.items():
-        features, reused = load_features(archive, expected, positions, out / f'{name}_missing_cls.npz',
+        features, reused = load_features([(archive, expected)], positions, out / f'{name}_missing_cls.npz',
                                          encoder, tokenizer, inputs, probe_cfg, device)
         for cohort, labels in cohorts.items():
             arm = f'{name}_{cohort}'

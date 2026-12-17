@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 交叉拟合与未标记代码参照对齐
+
+沿用 10% 预算，交叉集成相对常规集成的验证 PR-AUC 在 ReVeal、Devign、DiverseVul 分别增加 0.0765、0.0136、0.0494，六个单分支也均改善。共享原始 CLS 分类头与交叉集成的 PR-AUC 差距均小于 0.005。固定 512 个未标记锚点的余弦相对表征在三套数据上均降低 PR-AUC、ROC-AUC 和 MCC。交叉集成的 PR-AUC 在 ReVeal 和 DiverseVul 高于 10% 端到端 PN，Devign 仍由端到端 PN 领先。[完整对照、分支指标与分析](crossfit_probe/README.md)
+
 ## 编码器与分类头的标签复用
 
 复用种子 42 的原始 CodeBERT 和 5% PN 检查点，固定编码器后，在原来的 5% 标记集或嵌套 10% 的剩余标记上重新训练同结构分类头。换用剩余标记后，ReVeal、Devign、DiverseVul 的 EA 验证 PR-AUC 分别增加 0.0659、0.0054 和 0.0606。扣除同一换样在 E0 上的影响后，平均净收益为 +0.0461，三个数据集均通过预设判据。结果提供初步机制证据，Devign 的直接增幅较小，EA+B 累计用了 10% 标签。[实验协议、完整结果与分析](label_reuse_probe/README.md)
