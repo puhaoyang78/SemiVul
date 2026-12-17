@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 交叉拟合的未标记联合分类风险
+
+复用种子 42 的 10% 交叉拟合与冻结编码器，BCE 逐样本重现上一轮结果。相对纯 Brier，减去未标记预测分歧项后，ReVeal、Devign、DiverseVul 的验证 PR-AUC 分别下降 0.0174、0.0056 和 0.0089，ROC-AUC 与 MCC 均下降。Devign 的两路平均漏洞概率拉开到 0.273 与 0.643，集成均值仍约为 0.458。真实配对相对打乱配对的 PR-AUC 优势缺乏跨数据集一致性。[完整结果、分支和损失诊断](crossfit_risk/README.md)
+
 ## 交叉拟合与未标记代码参照对齐
 
 沿用 10% 预算，交叉集成相对常规集成的验证 PR-AUC 在 ReVeal、Devign、DiverseVul 分别增加 0.0765、0.0136、0.0494，六个单分支也均改善。共享原始 CLS 分类头与交叉集成的 PR-AUC 差距均小于 0.005。固定 512 个未标记锚点的余弦相对表征在三套数据上均降低 PR-AUC、ROC-AUC 和 MCC。交叉集成的 PR-AUC 在 ReVeal 和 DiverseVul 高于 10% 端到端 PN，Devign 仍由端到端 PN 领先。[完整对照、分支指标与分析](crossfit_probe/README.md)
