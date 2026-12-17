@@ -1,0 +1,20 @@
+{
+  "bce_replay_max_probability_difference": {
+    "EA": 0.0,
+    "EB": 0.0,
+    "overall": 0.0
+  },
+  "optimization_seconds": {
+    "bce": 25.790106059983373,
+    "bce_consistency": 36.838793626986444,
+    "bce_shuffled": 35.981718929018825
+  },
+  "steps_per_head": 2443,
+  "supervised_draws_per_head": 39088,
+  "unlabeled_draws_per_head": {
+    "bce": 0,
+    "bce_consistency": 78176,
+    "bce_shuffled": 78176
+  },
+  "unlabeled_distinct_training": 66421
+}

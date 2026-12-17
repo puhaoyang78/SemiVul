@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 交叉拟合的 BCE 跨分支一致性
+
+沿用种子 42、10% 标记交叉拟合及完整 U 缓存，BCE 逐样本复现。ReVeal、Devign、DiverseVul 的同函数一致性相对 BCE 的验证 PR-AUC 分别变化 −0.00070、+0.00003、+0.00063。打乱配对在前两个数据集优于同函数配对，在 DiverseVul 与其接近。两种一致性均降低未标记预测分歧，未观察到稳定的同函数配对增益。[完整结果、分支和损失分析](crossfit_bce_consistency/README.md)
+
 ## 交叉拟合的未标记联合分类风险
 
 复用种子 42 的 10% 交叉拟合与冻结编码器，BCE 逐样本重现上一轮结果。相对纯 Brier，减去未标记预测分歧项后，ReVeal、Devign、DiverseVul 的验证 PR-AUC 分别下降 0.0174、0.0056 和 0.0089，ROC-AUC 与 MCC 均下降。Devign 的两路平均漏洞概率拉开到 0.273 与 0.643，集成均值仍约为 0.458。真实配对相对打乱配对的 PR-AUC 优势缺乏跨数据集一致性。[完整结果、分支和损失诊断](crossfit_risk/README.md)

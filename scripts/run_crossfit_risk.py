@@ -1,4 +1,4 @@
-"""Estimate joint Brier risk for two frozen, cross-fitted CodeBERT branches."""
+"""Compare joint risk and consistency for frozen, cross-fitted CodeBERT heads."""
 
 import argparse
 from copy import deepcopy
@@ -21,6 +21,8 @@ from src.pnu import bce_risks, sample_schedule
 
 ROOT = Path('results/crossfit_risk')
 ARMS = {'bce': 0, 'brier': 0, 'consistency': 1, 'joint': -1, 'shuffled': -1}
+BCE_ARMS = {'bce': 0, 'bce_consistency': 1, 'bce_shuffled': 1}
+BCE_ROOT = Path('results/crossfit_bce_consistency')
 U_BATCH = 32
 TRACE = ('objective', 'supervised', 'loss_ea', 'loss_eb', 'batch_d', 'batch_mean_ea', 'batch_mean_eb')
 
@@ -93,11 +95,12 @@ def head_logits(head, cls):
     return head(cls.unsqueeze(1)).float()
 
 
-def train_heads(arm, initial, folds, pools, draws, perm, cfg, device, rng):
+def train_heads(arm, coefficient, initial, folds, pools, draws, perm, cfg, device, rng):
     heads = torch.nn.ModuleList(deepcopy(initial) for _ in folds)
     get_state, set_state, initial_state = rng
     set_state(initial_state)
-    coefficient = ARMS[arm]
+    use_bce = arm in BCE_ARMS
+    shuffled = arm in ('shuffled', 'bce_shuffled')
     trace = []
 
     def batches():
@@ -105,7 +108,7 @@ def train_heads(arm, initial, folds, pools, draws, perm, cfg, device, rng):
             ea, eb = (vectors[schedule[s]] for vectors, schedule, _ in folds)
             if coefficient:
                 ids = draws[s]
-                yield ea, eb, pools[0][ids], pools[1][perm[ids] if arm == 'shuffled' else ids]
+                yield ea, eb, pools[0][ids], pools[1][perm[ids] if shuffled else ids]
             else:
                 yield ea, eb, None, None
 
@@ -116,8 +119,8 @@ def train_heads(arm, initial, folds, pools, draws, perm, cfg, device, rng):
         logits_a = head_logits(net[0], ea)
         set_state(state)
         logits_b = head_logits(net[1], eb)
-        la = supervised_loss(logits_a, folds[0][2], arm == 'bce')
-        lb = supervised_loss(logits_b, folds[1][2], arm == 'bce')
+        la = supervised_loss(logits_a, folds[0][2], use_bce)
+        lb = supervised_loss(logits_b, folds[1][2], use_bce)
         d = mean_a = mean_b = la.new_zeros(())
         if coefficient:
             net.eval()
@@ -155,7 +158,7 @@ def pool_diagnostics(heads, pools, perm, cfg, device):
                 positive_ea=(p >= .5).float().mean().item(), positive_eb=(q >= .5).float().mean().item())
 
 
-def run(dataset, device):
+def run(dataset, device, arms, output):
     print(dataset, 'loading fixed train and validation splits', flush=True)
     rows, splits, nested = original_data(dataset)
     a, ten = nested[5], nested[10]
@@ -176,13 +179,14 @@ def run(dataset, device):
     source_positions = {rows[i].source_row: i for i in pool}
     anchors = [source_positions[i] for i in fold_config['anchor_source_rows']]
     positions = sorted(ten.keys() | set(valid) | set(anchors))
-    out = ROOT / dataset
+    out = output / dataset
+    cache = ROOT / dataset
     out.mkdir(parents=True, exist_ok=True)
     seed = cfg['seed']
     priors = [sum(x.values()) / len(x) for x in (b, a)]
     protocol(out, dict(crossfit=str(archive), fold_training=cfg, encoders=dict(zip(('EA', 'EB'), map(str, paths))),
                        training_folds={'EA': 'B', 'EB': 'A'}, priors=dict(zip(('EA', 'EB'), priors)),
-                       coefficients=ARMS, unlabeled_count=len(pool), unlabeled_batch=U_BATCH,
+                       coefficients=arms, unlabeled_count=len(pool), unlabeled_batch=U_BATCH,
                        u_sample_seed=seed + 2, permutation_seed=seed + 3,
                        optim_gradient_scale=2, dropout={'supervised': 'matched prior fold stream', 'd': 'disabled'},
                        threshold='validation max MCC', metric='validation pr_auc'))
@@ -217,8 +221,8 @@ def run(dataset, device):
 
     all_predictions, metrics, diagnostics, traces, elapsed = {}, [], [], [], {}
     pools = None
-    for arm in ARMS:
-        heads, history, elapsed[arm] = train_heads(arm, initial, folds, pools, draws, perm, cfg, device, rng)
+    for arm, coefficient in arms.items():
+        heads, history, elapsed[arm] = train_heads(arm, coefficient, initial, folds, pools, draws, perm, cfg, device, rng)
         pa, pb = [probabilities(head, x, cfg['eval_batch_size'], cfg, device).double().cpu().numpy()
                   for head, x in zip(heads, validation, strict=True)]
         average = (pa + pb) / 2
@@ -227,7 +231,8 @@ def run(dataset, device):
             replay = {key: float(np.max(np.abs(p - np.asarray([float(r[f'cross_ensemble_{key}']) for r in expected]))))
                       for key, p in [('EA', pa), ('EB', pb), ('overall', average)]}
             print(dataset, 'BCE replay max score differences', replay, flush=True)
-            pools = [pool_cls(out / f'{name}_u_cls.npy', path, rows, pool, features, cfg, device)
+            cache.mkdir(parents=True, exist_ok=True)
+            pools = [pool_cls(cache / f'{name}_u_cls.npy', path, rows, pool, features, cfg, device)
                      for name, path, features in zip(('ea', 'eb'), paths, cls, strict=True)]
             diagnostics.append(dict(dataset=dataset, method='initial', **pool_diagnostics((initial, initial), pools, perm, cfg, device)))
         diagnostics.append(dict(dataset=dataset, method=arm, **pool_diagnostics(heads, pools, perm, cfg, device)))
@@ -240,7 +245,7 @@ def run(dataset, device):
         print(dataset, arm, [metrics[-1][k] for k in METRICS], flush=True)
         for section, block in enumerate(np.array_split(history, 10), 1):
             means = block.mean(axis=0, dtype=np.float64)
-            if not ARMS[arm]:
+            if not coefficient:
                 means[5:] = np.nan
             traces.append((dataset, arm, section, len(block), *(None if np.isnan(x) else float(x) for x in means)))
         write_csv(out / f'{arm}_steps.csv', ('step', *TRACE), ((i, *row) for i, row in enumerate(history, 1)),
@@ -254,30 +259,36 @@ def run(dataset, device):
               lineterminator='\n')
     write_json(out / 'usage.json', dict(bce_replay_max_probability_difference=replay, optimization_seconds=elapsed,
                                        steps_per_head=cfg['steps'], supervised_draws_per_head=16*cfg['steps'],
-                                       unlabeled_draws_per_head={m: (32*cfg['steps'] if w else 0) for m, w in ARMS.items()},
+                                       unlabeled_draws_per_head={m: (U_BATCH*cfg['steps'] if w else 0) for m, w in arms.items()},
                                        unlabeled_distinct_training=int(np.unique(draw_values).size)))
     return metrics
 
 
-def summarize(cases):
+def summarize(cases, arms, pairs, output):
     differences, gains = [], []
     for rows in cases:
         by = {(r['method'], r['branch']): r for r in rows}
         dataset = rows[0]['dataset']
-        for arm, reference in [('brier', 'bce'), ('joint', 'brier'), ('joint', 'consistency'),
-                               ('joint', 'shuffled'), ('joint', 'bce')]:
+        for arm, reference in pairs:
             for branch in ('overall', 'EA', 'EB'):
                 differences.append(dict(dataset=dataset, method=arm, reference=reference, branch=branch,
                                         **{k: by[arm, branch][k] - by[reference, branch][k] for k in METRICS}))
-        for method in ARMS:
+        for method in arms:
             gains.append(dict(dataset=dataset, method=method, **{
                 k: by[method, 'overall'][k] - max(by[method, 'EA'][k], by[method, 'EB'][k]) for k in METRICS}))
     for name, records in [('contrasts', differences), ('ensemble_gain', gains)]:
-        write_csv(ROOT / f'{name}.csv', tuple(records[0]), (r.values() for r in records), lineterminator='\n')
+        write_csv(output / f'{name}.csv', tuple(records[0]), (r.values() for r in records), lineterminator='\n')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--device', default='cuda:0')
+    parser.add_argument('--bce-consistency', action='store_true', help='Run the positive consistency controls with BCE.')
     args = parser.parse_args()
-    summarize([run(dataset, torch.device(args.device)) for dataset in DATASETS])
+    if args.bce_consistency:
+        arms, output = BCE_ARMS, BCE_ROOT
+        pairs = [('bce_consistency', 'bce'), ('bce_consistency', 'bce_shuffled'), ('bce_shuffled', 'bce')]
+    else:
+        arms, output = ARMS, ROOT
+        pairs = [('brier', 'bce'), ('joint', 'brier'), ('joint', 'consistency'), ('joint', 'shuffled'), ('joint', 'bce')]
+    summarize([run(dataset, torch.device(args.device), arms, output) for dataset in DATASETS], arms, pairs, output)
