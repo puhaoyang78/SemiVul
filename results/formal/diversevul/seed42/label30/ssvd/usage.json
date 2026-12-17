@@ -1,0 +1,18 @@
+{
+  "status": "no_teacher_checkpoint",
+  "stages": [
+    {
+      "stage": "teacher",
+      "seconds": 40242.38176563289,
+      "epochs": 34,
+      "updates": 102238,
+      "batches": 102238,
+      "saves": 0,
+      "max_f1": 0.0,
+      "max_acc": 0.0
+    }
+  ],
+  "checkpoint": null,
+  "updates": 102238,
+  "seconds": 40242.38176563289
+}

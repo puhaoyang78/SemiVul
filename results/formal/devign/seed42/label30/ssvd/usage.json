@@ -1,0 +1,116 @@
+{
+  "status": "self_training_early_stop",
+  "promoted": false,
+  "stages": [
+    {
+      "stage": "teacher",
+      "seconds": 4825.341920090839,
+      "epochs": 56,
+      "updates": 12656,
+      "batches": 12656,
+      "saves": 2,
+      "max_f1": 0.3958453548759377,
+      "max_acc": 0.5721291377196567
+    },
+    {
+      "stage": "select1",
+      "seconds": 739.5235114330426,
+      "updates": 0,
+      "negative": 904,
+      "positive": 1096,
+      "distinct": 1782,
+      "missing_class": false
+    },
+    {
+      "stage": "student1",
+      "seconds": 2053.4289035610855,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 2310,
+      "saves": 0,
+      "max_f1": 0.3958453548759377,
+      "max_acc": 0.5721291377196567
+    },
+    {
+      "stage": "select2",
+      "seconds": 742.4869515621103,
+      "updates": 0,
+      "negative": 766,
+      "positive": 971,
+      "distinct": 3304,
+      "missing_class": false
+    },
+    {
+      "stage": "student2",
+      "seconds": 1832.0190411903895,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 2010,
+      "saves": 0,
+      "max_f1": 0.3958453548759377,
+      "max_acc": 0.5721291377196567
+    },
+    {
+      "stage": "select3",
+      "seconds": 745.0655824057758,
+      "updates": 0,
+      "negative": 676,
+      "positive": 844,
+      "distinct": 4648,
+      "missing_class": false
+    },
+    {
+      "stage": "student3",
+      "seconds": 1790.6209995546378,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1770,
+      "saves": 0,
+      "max_f1": 0.3958453548759377,
+      "max_acc": 0.5721291377196567
+    },
+    {
+      "stage": "select4",
+      "seconds": 794.4623407209292,
+      "updates": 0,
+      "negative": 605,
+      "positive": 720,
+      "distinct": 5812,
+      "missing_class": false
+    },
+    {
+      "stage": "student4",
+      "seconds": 1564.3026599027216,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1530,
+      "saves": 0,
+      "max_f1": 0.3958453548759377,
+      "max_acc": 0.5721291377196567
+    },
+    {
+      "stage": "select5",
+      "seconds": 811.5434389589354,
+      "updates": 0,
+      "negative": 517,
+      "positive": 635,
+      "distinct": 6847,
+      "missing_class": false
+    },
+    {
+      "stage": "student5",
+      "seconds": 1533.4926324728876,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1350,
+      "saves": 0,
+      "max_f1": 0.3958453548759377,
+      "max_acc": 0.5721291377196567
+    }
+  ],
+  "updates": 12806,
+  "seconds": 17432.287981853355,
+  "pseudo_positive": 4266,
+  "pseudo_negative": 3468,
+  "checkpoint": "results/formal/devign/seed42/label30/ssvd/teacher.pth"
+}

@@ -22,7 +22,7 @@ SEED = 123456
 PAPER = {'accuracy': .8699, 'precision': .4083, 'recall': .4734, 'f1': .4382}
 
 
-def prepare_source(source_dir):
+def prepare_source(source_dir, *, formal=False):
     files = {}
     for name in ('run.py', 'model.py'):
         files[name] = (PILOT / name).read_text()
@@ -35,8 +35,17 @@ def prepare_source(source_dir):
     # The positive percentile is never read by the candidate selector.
     run = run.replace('prob_la = probs_la[round(0.20*len(probs_la))]',
                       'prob_la = probs_la[round(0.20*len(probs_la))] if probs_la else None')
-    run = run.replace('prob_rn = probs_rn[round(0.80*len(probs_rn))]',
-                      'prob_rn = probs_rn[min(round(0.80*len(probs_rn)), len(probs_rn)-1)]')
+    if formal:
+        # The formal runner supplies cached validation inputs and holds test out until selection.
+        run = run.replace("eval_dataset = TextDataset(tokenizer, args,args.eval_data_file, epoch=-1)",
+                          "eval_dataset = args.validation")
+        run = run.replace("        evaluate(args,model,tokenizer,type='test')", "")
+        run = run.replace("    for i in range(args.P_num+args.N_num):\n        if i not in indexes_la and i not in indexes_rn:",
+                          "    assigned = set(indexes_la) | set(indexes_rn)\n"
+                          "    for i in range(args.train_size):\n        if i not in assigned:")
+    else:
+        run = run.replace('prob_rn = probs_rn[round(0.80*len(probs_rn))]',
+                          'prob_rn = probs_rn[min(round(0.80*len(probs_rn)), len(probs_rn)-1)]')
     run = run.replace('    acc = accuracy_score(labels_1d, preds)', '''
     if args.do_test and type == 'test':
         with open(os.path.join(args.labels_file, 'test_predictions.csv'), 'w', newline='') as stream:
@@ -64,6 +73,10 @@ def prepare_source(source_dir):
             torch.save(model.state_dict(), checkpoint)
             if len(indexes_un) == 0:
                 break''')
+    if formal:
+        run = run.replace('for i, row, p in zip(indexes_un, eval_dataset.examples, logits)',
+                          'for i, p in zip(indexes_un, logits)').replace('i, row.idx, float(p[0])',
+                                                                         'i, args.sources[i], float(p[0])')
     model = files['model.py'].replace('        cls = cls.squeeze()\n', '')
     updated = {'run.py': run, 'model.py': model}
     patch = []

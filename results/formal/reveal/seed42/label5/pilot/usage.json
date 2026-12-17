@@ -1,0 +1,87 @@
+{
+  "stages": [
+    {
+      "stage": "initial",
+      "seconds": 1152.8807299230248,
+      "examples": 16384,
+      "epochs": 5,
+      "updates": 2560
+    },
+    {
+      "stage": "distance",
+      "seconds": 77.11324711237103,
+      "negatives": 706,
+      "updates": 0
+    },
+    {
+      "stage": "retrain",
+      "seconds": 154.68685684306547,
+      "examples": 785,
+      "epochs": 5,
+      "updates": 125
+    },
+    {
+      "stage": "round1",
+      "seconds": 85.42379774199799,
+      "examples": 785,
+      "epochs": 1,
+      "updates": 25,
+      "added_positive": 22,
+      "added_negative": 3796,
+      "remaining": 11781
+    },
+    {
+      "stage": "round2",
+      "seconds": 117.69439280219376,
+      "examples": 4603,
+      "epochs": 1,
+      "updates": 144,
+      "added_positive": 10,
+      "added_negative": 1149,
+      "remaining": 10622
+    },
+    {
+      "stage": "round3",
+      "seconds": 117.23806422576308,
+      "examples": 5762,
+      "epochs": 1,
+      "updates": 181,
+      "added_positive": 4,
+      "added_negative": 576,
+      "remaining": 10042
+    },
+    {
+      "stage": "round4",
+      "seconds": 121.45541703607887,
+      "examples": 6342,
+      "epochs": 1,
+      "updates": 199,
+      "added_positive": 4,
+      "added_negative": 570,
+      "remaining": 9468
+    },
+    {
+      "stage": "round5",
+      "seconds": 134.5387906259857,
+      "examples": 6916,
+      "epochs": 1,
+      "updates": 217,
+      "added_positive": 6,
+      "added_negative": 327,
+      "remaining": 9135
+    },
+    {
+      "stage": "mixed",
+      "seconds": 570.5901210969314,
+      "examples": 7249,
+      "epochs": 5,
+      "updates": 1135
+    }
+  ],
+  "updates": 4586,
+  "seconds": 2531.621417407412,
+  "pseudo_positive": 46,
+  "pseudo_negative": 7124,
+  "overlap": 0,
+  "checkpoint": "results/formal/reveal/seed42/label5/pilot/mixed/checkpoint-best-acc/model.bin"
+}
