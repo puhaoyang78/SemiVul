@@ -16,11 +16,13 @@ def head_outputs(head, cls):
     return head.out_proj(projection_input).float(), discriminative.float(), projection_input
 
 
-def distillation(logits, representation, probability, target):
+def probability_distillation(logits, probability):
     q = torch.stack((1 - probability, probability), dim=1)
-    kl = F.kl_div(logits.log_softmax(dim=1), q, reduction='batchmean')
-    mse = F.mse_loss(representation, target)
-    return kl, mse
+    return F.kl_div(logits.log_softmax(dim=1), q, reduction='batchmean')
+
+
+def distillation(logits, representation, probability, target):
+    return probability_distillation(logits, probability), F.mse_loss(representation, target)
 
 
 def logit_gap(logits):

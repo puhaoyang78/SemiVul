@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 交叉拟合群体风险校正与单模型蒸馏
+
+三个数据集均完成 C1–C6 的七个续训组，并复用原 A8 作为 C0。真实对应的双教师规则 C3 改善了 U 上的群体风险拟合。相对同预算、未校正的 C6，选定学生的测试 PR-AUC 在 ReVeal、Devign、DiverseVul 分别变化 −0.00265、+0.00115、−0.00453。三个数据集的选定学生均已用单个 CodeBERT 检查点核对推理。[完整分析](crossfit_calibration/README.md) · [验证及测试指标](crossfit_calibration/metrics.csv) · [历史基线测试对照](crossfit_calibration/test_comparison.csv)
+
 ## 学生状态感知的折外预测校正
 
 B10–B13 的 12 组种子 42 实验已完成。B10 相对 B4 的最佳验证 PR-AUC 在 ReVeal、Devign、DiverseVul 分别变化 −0.05735、−0.00209、−0.01376，末步分别变化 −0.06286、+0.00615、+0.00369。DiverseVul 的末步极端验证预测从 47.25% 降为零。B4 在 12 个同进度比较中均高于原始 BCE 错配对照 B13。未标记损失和逐样本折外误差的收益随数据集变化。[完整分析](crossfit_ssl/README.md#状态感知折外校正结果) · [四阶段指标与逐类校正强度](crossfit_ssl/state_adaptive_stages.csv)

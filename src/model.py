@@ -7,6 +7,15 @@ from torch.utils.data import DataLoader, RandomSampler
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, get_linear_schedule_with_warmup
 
 
+def length_groups(order, length, batch_size):
+    groups = []
+    window = 32 * batch_size
+    for start in range(0, len(order), window):
+        group = sorted(order[start:start + window], key=length)
+        groups.extend(group[i:i + batch_size] for i in range(0, len(group), batch_size))
+    return groups
+
+
 def tokenize(rows, model_path, max_length):
     tokenizer = AutoTokenizer.from_pretrained(model_path, local_files_only=True)
     inputs = []
@@ -75,12 +84,7 @@ def train(model_path, tokenizer, inputs, labels, config, device, run_name, *, ch
     if config.get('length_buckets'):
         # Shuffle examples before forming local length buckets and shuffle the
         # resulting batches so sequence length does not set the update order.
-        source_order = list(sampler)
-        groups = []
-        window = 32 * batch_size
-        for start in range(0, len(source_order), window):
-            group = sorted(source_order[start:start + window], key=lambda j: len(inputs[ids[j]]))
-            groups.extend(group[i:i + batch_size] for i in range(0, len(group), batch_size))
+        groups = length_groups(list(sampler), lambda j: len(inputs[ids[j]]), batch_size)
         batch_order = torch.randperm(len(groups), generator=generator).tolist()
         loader = DataLoader(ids, batch_sampler=[groups[i] for i in batch_order], collate_fn=collate,
                             generator=generator)
@@ -179,24 +183,31 @@ def batches(tokenizer, inputs, indices, batch_size, device):
 
 
 @torch.inference_mode()
-def predict(model, tokenizer, inputs, indices, batch_size, device, bf16, *, multiclass=False, cls_features=None):
+def predict(model, tokenizer, inputs, indices, batch_size, device, bf16, *, multiclass=False, cls_features=None,
+            logit_margin=False):
     model.eval()
+
+    def scores(logits):
+        logits = logits.float()
+        if logit_margin:
+            return logits[:, 1] - logits[:, 0]
+        p = logits.softmax(dim=-1)
+        return p if multiclass else p[:, 1]
+
     if cls_features is not None:
         result = []
         for start in range(0, len(indices), batch_size):
             features = torch.stack([cls_features[i] for i in indices[start:start+batch_size]]).to(device)
             with torch.autocast(device.type, dtype=torch.bfloat16, enabled=bf16):
                 logits = model.classifier(features.unsqueeze(1))
-            p = logits.float().softmax(dim=-1)
-            result.append((p if multiclass else p[:, 1]).double().cpu().numpy())
+            result.append(scores(logits).double().cpu().numpy())
         return np.concatenate(result)
-    scores = {}
+    result = {}
     for ids, batch in batches(tokenizer, inputs, indices, batch_size, device):
         with torch.autocast(device.type, dtype=torch.bfloat16, enabled=bf16):
             logits = model(**batch).logits
-        probabilities = logits.float().softmax(dim=-1)
-        scores.update(zip(ids, (probabilities if multiclass else probabilities[:, 1]).cpu().tolist(), strict=True))
-    return np.asarray([scores[i] for i in indices])
+        result.update(zip(ids, scores(logits).cpu().tolist(), strict=True))
+    return np.asarray([result[i] for i in indices])
 
 
 @torch.inference_mode()

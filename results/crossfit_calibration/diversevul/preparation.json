@@ -1,0 +1,7 @@
+{
+  "seconds": 327.0554187037051,
+  "a8_checkpoint": "results/crossfit_ssl/diversevul/distill/A8/update_7328",
+  "target_cache": "results/crossfit_ssl/diversevul/risk/prediction_targets.npz",
+  "oof_exact": true,
+  "native_pool_mean_exact": true
+}
