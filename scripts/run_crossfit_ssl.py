@@ -16,7 +16,7 @@ from scripts.run_icvul import write_csv, write_json
 from scripts.run_pnu import DATASETS
 from scripts.run_pnu_representation import read
 from src.crossfit_ssl import STATE_ADAPTIVE, PowerEMA, distillation, head_outputs, prediction_risk, probability_distillation
-from src.model import adamw_schedule, batches, pad_inputs, predict, tokenize
+from src.model import adamw_schedule, batches, length_groups, pad_inputs, predict, tokenize
 from src.pnu import sample_schedule
 
 ROOT = Path('results/crossfit_ssl')
@@ -48,31 +48,43 @@ def forward(model, batch, micro_batch):
     return encode(ids, mask)
 
 
-def distill_loss(arm, cls, logits, representation, probability, target):
+def distill_loss(arm, cls, logits, representation, probability, target, *, feature=True):
+    if not feature:
+        loss = probability_distillation(logits, probability)
+        return loss, dict(kl=loss.detach())
     kl, mse = distillation(logits, representation, probability, target)
     norms = [torch.autograd.grad(loss, cls, retain_graph=True)[0].detach().float().norm() for loss in (kl, mse)]
     loss = kl if arm == 'A5' else mse if arm == 'A6' else kl + mse
     return loss, dict(kl=kl.detach(), mse=mse.detach(), cls_kl_gradient=norms[0], cls_mse_gradient=norms[1])
 
 
-def corrected_distill_step(model, data, cfg, targets, labeled, unlabeled):
+def semi_supervised_distill_step(model, data, cfg, targets, labeled, unlabeled):
     model.classifier.eval()
-    idx_l = [data.pos_l[i] for i in labeled]
-    p, r = (torch.from_numpy(targets[k][idx_l]).to(data.device) for k in ('l_p', 'l_r'))
-    idx_u = [data.pos_u[i] for i in unlabeled]
-    q = torch.from_numpy(targets['corrected_u'][idx_u]).to(data.device)
-    batch_l, batch_u = (pad_inputs(data.tokenizer, data.inputs, ids).to(data.device) for ids in (labeled, unlabeled))
-    with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
-        _, logits, representation, _ = forward(model, batch_l, cfg['micro_batch'])
-    kl, mse = distillation(logits, representation, p, r)
-    (kl + mse).backward()
-    with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
-        logits_u = model(**batch_u).logits.float()
-    kl_u = probability_distillation(logits_u, q)
-    kl_u.backward()
-    info = dict(labeled_kl=kl.detach(), labeled_mse=mse.detach(), unlabeled_kl=kl_u.detach())
-    tokens = int(batch_l['attention_mask'].sum() + batch_u['attention_mask'].sum())
-    padded = batch_l['input_ids'].numel() + batch_u['input_ids'].numel()
+    info, tokens, padded = {}, 0, 0
+    for part, ids, positions in (('labeled', labeled, data.pos_l), ('unlabeled', unlabeled, data.pos_u)):
+        if ids is None:
+            continue
+        batch = pad_inputs(data.tokenizer, data.inputs, ids).to(data.device)
+        idx = [positions[i] for i in ids]
+        p = torch.from_numpy(targets['l_p' if part == 'labeled' else 'u_p'][idx]).to(data.device)
+        feature = part == 'labeled' and cfg.get('feature_distillation', True)
+        with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
+            if feature:
+                _, logits, representation, _ = forward(model, batch, cfg['micro_batch'])
+            else:
+                logits = model(**batch).logits.float()
+        if feature:
+            r = torch.from_numpy(targets['l_r'][idx]).to(data.device)
+            kl, mse = distillation(logits, representation, p, r)
+            (kl + mse).backward()
+            info['labeled_kl'] = kl.detach()
+            info['labeled_mse'] = mse.detach()
+        else:
+            kl = probability_distillation(logits, p)
+            kl.backward()
+            info[f'{part}_kl'] = kl.detach()
+        tokens += int(batch['attention_mask'].sum())
+        padded += batch['input_ids'].numel()
     return sum(info.values()), info, tokens, padded
 
 
@@ -144,6 +156,15 @@ def step_orders(data, steps):
     return l, u[:total].reshape(steps, BATCH), sample_schedule(data.labeled, BATCH, steps, seed + 2)
 
 
+def bucketed_distillation_orders(data, steps):
+    labeled, unlabeled, labeled_only = step_orders(data, steps)
+    order = []
+    for seed, batches in enumerate((unlabeled, labeled_only), data.cfg['seed'] + 4):
+        groups = length_groups(batches.ravel(), lambda i: len(data.inputs[i]), BATCH)
+        order.append(np.asarray(groups)[np.random.default_rng(seed).permutation(len(groups))])
+    return labeled, *order
+
+
 def compact_history(history):
     rows = []
     for phase, block in enumerate(np.array_split(np.arange(len(history)), 4), 1):
@@ -183,8 +204,12 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
     protocol(directory, cfg)
     if decision.is_file():
         return read(decision)
-    is_distill = arm.startswith('A')
-    is_correction = arm in CORRECTION_ARMS
+    phase = cfg.get('distillation_phase')
+    is_distill = arm.startswith('A') or phase == 'teacher_to_student'
+    is_correction = arm in CORRECTION_ARMS or phase == 'semi_supervised'
+    labeled_distillation = arm == 'A8' or phase == 'teacher_to_student' or (
+        is_correction and cfg.get('labeled_retention', True))
+    uses_u = arm not in NO_U and phase != 'teacher_to_student' and cfg.get('unlabeled_distillation', True)
     torch.manual_seed(cfg['seed'])
     model = load_model(cfg['model'], data.device)
     if is_distill:
@@ -219,13 +244,14 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
         model.train()
         optimizer.zero_grad(set_to_none=True)
         if is_correction:
-            loss, info, tokens, padded_tokens = corrected_distill_step(
-                model, data, cfg, targets, labeled_only[s], unlabeled[s])
+            loss, info, tokens, padded_tokens = semi_supervised_distill_step(
+                model, data, cfg, targets, labeled_only[s] if labeled_distillation else None,
+                unlabeled[s] if uses_u else None)
         elif is_distill:
             model.classifier.eval()
-            batch_ids = labeled_only[s] if arm == 'A8' else unlabeled[s]
-            lookup = data.pos_l if arm == 'A8' else data.pos_u
-            prefix = 'l' if arm == 'A8' else 'u'
+            batch_ids = labeled_only[s] if labeled_distillation else unlabeled[s]
+            lookup = data.pos_l if labeled_distillation else data.pos_u
+            prefix = 'l' if labeled_distillation else 'u'
             target_index = [lookup[i] for i in batch_ids]
             p, r = (torch.from_numpy(targets[f'{prefix}_{k}'][target_index]).to(data.device) for k in ('p', 'r'))
         else:
@@ -246,7 +272,8 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
             with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
                 cls, logits, representation, h = forward(model, batch, cfg['micro_batch'])
             if is_distill:
-                loss, info = distill_loss(arm, cls, logits, representation, p, r)
+                loss, info = distill_loss(arm, cls, logits, representation, p, r,
+                                          feature=cfg.get('feature_distillation', True))
             else:
                 loss, info = prediction_risk(arm, logits, h, y, prior, q_l, q_u, data.pnu_mode, ema, class_error)
             loss.backward()
@@ -294,9 +321,9 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
     result = dict(dataset=data.dataset, arm=arm, selected=best, last=phases[-1], validation=phases,
                   checkpoint=str(selected), reload_exact=True, usage=dict(seconds=elapsed + perf_counter()-start,
                   steps=cfg['steps'], labeled_draws=0 if is_distill or is_correction else cfg['steps']*16,
-                  unlabeled_draws=0 if arm in NO_U else cfg['steps']*32,
-                  unlabeled_distinct=0 if arm in NO_U else int(np.unique(unlabeled).size),
-                  label_ignored_draws=cfg['steps']*32 if arm == 'A8' or is_correction else 0,
+                  unlabeled_draws=cfg['steps']*32 if uses_u else 0,
+                  unlabeled_distinct=int(np.unique(unlabeled).size) if uses_u else 0,
+                  label_ignored_draws=cfg['steps']*32 if labeled_distillation else 0,
                   unpadded_tokens=int(sum(r['tokens'] for r in history)), quarter_means=compact_history(history)),
                   inference=inference)
     write_json(decision, result)

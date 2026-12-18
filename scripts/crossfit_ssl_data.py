@@ -26,10 +26,11 @@ def metrics(y, p, threshold=None):
                 brier=float(np.mean((p - y)**2)), mean_probability=float(p.mean()))
 
 
-class CrossFitData:
-    def __init__(self, dataset, output, device):
+class CrossFitInputs:
+    def __init__(self, dataset, output, device, seed=42):
         self.dataset, self.output, self.device = dataset, output, device
-        self.rows, splits, nested = original_data(dataset)
+        self.rows, self.splits, nested = original_data(dataset, seed)
+        splits = self.splits
         self.a, self.labels = nested[5], nested[10]
         self.b = {i: y for i, y in self.labels.items() if i not in self.a}
         self.labeled = sorted(self.labels)
@@ -39,6 +40,45 @@ class CrossFitData:
         self.y_labeled = np.asarray([self.labels[i] for i in self.labeled])
         self.pos_l = {i: j for j, i in enumerate(self.labeled)}
         self.pos_u = {i: j for j, i in enumerate(self.pool)}
+
+    def tokenize_train(self):
+        token_positions = sorted(set(self.labeled) | set(self.valid) | set(self.pool))
+        print(self.dataset, 'tokenizing', len(token_positions), 'train and validation functions', flush=True)
+        self.tokenizer, tokens = tokenize([self.rows[i] for i in token_positions], self.cfg['model'], self.cfg['max_length'])
+        self.inputs = dict(zip(token_positions, tokens, strict=True))
+
+    def matrix(self, fold, ids):
+        return torch.stack([self.cls[fold][i] for i in ids])
+
+    def combine(self, path, arrays):
+        pending = path.with_suffix('.tmp')
+        with pending.open('wb') as stream:
+            np.savez(stream, **arrays)
+        pending.replace(path)
+
+    def checked_targets(self, path, keys):
+        data = np.load(path)
+        for key, ids in [('labeled_ids', self.labeled), ('pool_ids', self.pool), ('valid_ids', self.valid)]:
+            if not np.array_equal(data[key], ids):
+                raise ValueError(f'Cached {key} differ in {path}')
+        result = {k: data[k] for k in keys}
+        data.close()
+        for k, values in result.items():
+            expected = len({'l': self.labeled, 'u': self.pool, 'v': self.valid}[k.split('_')[0]])
+            if values.shape != ((expected, 768) if k.endswith('_r') else (expected,)) or not np.isfinite(values).all():
+                raise ValueError(f'Invalid cached targets {k} in {path}')
+            if not k.endswith('_r') and (values.min() < 0 or values.max() > 1):
+                raise ValueError(f'Invalid cached probabilities {k} in {path}')
+        return result
+
+    def target_ids(self):
+        return dict(labeled_ids=self.labeled, pool_ids=self.pool, valid_ids=self.valid)
+
+
+class CrossFitData(CrossFitInputs):
+    def __init__(self, dataset, output, device):
+        super().__init__(dataset, output, device)
+        splits = self.splits
         self.archive = CROSSFIT / dataset
         self.cached = RISK_CACHE / dataset
         previous = REUSE / dataset
@@ -72,10 +112,7 @@ class CrossFitData:
         source_to_i = {self.rows[i].source_row: i for i in self.pool}
         anchors = [source_to_i[i] for i in fold['anchor_source_rows']]
         positions = sorted(set(self.labeled) | set(self.valid))
-        token_positions = sorted(set(positions) | set(self.pool))
-        print(dataset, 'tokenizing', len(token_positions), 'train and validation functions', flush=True)
-        self.tokenizer, tokens = tokenize([self.rows[i] for i in token_positions], self.cfg['model'], self.cfg['max_length'])
-        self.inputs = dict(zip(token_positions, tokens, strict=True))
+        self.tokenize_train()
         self.cls = []
         archives = [
             [(Path(old['cls_archives']['EA']), sorted(self.a.keys() | set(self.valid) | set(splits['test']))),
@@ -92,33 +129,6 @@ class CrossFitData:
         expected = [(self.rows[i].source_row, int(y)) for i, y in zip(self.valid, self.y_valid, strict=True)]
         if [(int(r['source_row']), int(r['label'])) for r in self.previous] != expected:
             raise ValueError(f'Archived validation rows differ for {dataset}')
-
-    def matrix(self, fold, ids):
-        return torch.stack([self.cls[fold][i] for i in ids])
-
-    def combine(self, path, arrays):
-        pending = path.with_suffix('.tmp')
-        with pending.open('wb') as stream:
-            np.savez(stream, **arrays)
-        pending.replace(path)
-
-    def checked_targets(self, path, keys):
-        data = np.load(path)
-        for key, ids in [('labeled_ids', self.labeled), ('pool_ids', self.pool), ('valid_ids', self.valid)]:
-            if not np.array_equal(data[key], ids):
-                raise ValueError(f'Cached {key} differ in {path}')
-        result = {k: data[k] for k in keys}
-        data.close()
-        for k, values in result.items():
-            expected = len({'l': self.labeled, 'u': self.pool, 'v': self.valid}[k.split('_')[0]])
-            if values.shape != ((expected, 768) if k.endswith('_r') else (expected,)) or not np.isfinite(values).all():
-                raise ValueError(f'Invalid cached targets {k} in {path}')
-            if not k.endswith('_r') and (values.min() < 0 or values.max() > 1):
-                raise ValueError(f'Invalid cached probabilities {k} in {path}')
-        return result
-
-    def target_ids(self):
-        return dict(labeled_ids=self.labeled, pool_ids=self.pool, valid_ids=self.valid)
 
 
 def fit_head(data, labels, features, name, pooled=False):

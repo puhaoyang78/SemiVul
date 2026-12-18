@@ -2,6 +2,8 @@
 
 SemiVul 用 CodeBERT 研究低标注漏洞检测。实验协议、结果表和图见 [实验结果](results/README.md)。
 
+CFKD（Cross-Fitted Knowledge Distillation）通过交叉拟合教师和固定学生的未标记自蒸馏训练单模型。正式入口、三种子消融协议和运行命令见 [CFKD 实验报告](results/cfkd/README.md)。
+
 ## 半监督基线复现
 
 当前优先核对并运行 PILOT、SSVD 的原论文协议。此前采用统一 CodeBERT 设置的短程实验留作历史记录。 [原论文协议、运行情况和结果](results/README.md#原论文协议复现) · [官方源码版本](baselines/README.md)

@@ -11,11 +11,11 @@ from scipy.special import expit
 from scripts.crossfit_ssl_data import CrossFitData, head_scores
 from scripts.run_baseline_benchmarks import load_model, protocol
 from scripts.run_crossfit_risk import shuffled_indices
-from scripts.run_crossfit_ssl import BATCH, CORRECTION_ARMS, DATASETS, ROOT as SOURCE, step_orders, train
+from scripts.run_crossfit_ssl import BATCH, CORRECTION_ARMS, DATASETS, ROOT as SOURCE, bucketed_distillation_orders, train
 from scripts.run_icvul import write_json
 from scripts.run_pnu_representation import read
 from src.crossfit_calibration import calibrated_probability, fit_offsets, group_ids, group_risk
-from src.model import length_groups, predict
+from src.model import predict
 
 ROOT = Path('results/crossfit_calibration')
 TEACHERS = ('TA', 'TB')
@@ -126,15 +126,10 @@ def run(dataset, arms, device, prepare):
     if prepare:
         return
     distill = data.checked_targets(Path(cfg['pooled_cache']), ('l_p', 'l_r'))
-    labeled, unlabeled, labeled_only = step_orders(data, cfg['steps'])
-    order = []
-    for seed, batches in enumerate((unlabeled, labeled_only), cfg['seed'] + 4):
-        groups = length_groups(batches.ravel(), lambda i: len(data.inputs[i]), BATCH)
-        order.append(np.asarray(groups)[np.random.default_rng(seed).permutation(len(groups))])
-    orders = labeled, *order
+    orders = bucketed_distillation_orders(data, cfg['steps'])
     for arm in arms:
         train(data, arm, dict(cfg, correction=arm), orders,
-              dict(**distill, corrected_u=rule_targets['u_' + arm]), None, out, False, None)
+              dict(**distill, u_p=rule_targets['u_' + arm]), None, out, False, None)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## CFKD 与组件消融
+
+CFKD 在三套数据的 10% 标注条件下完成六组对照和三个种子，共 54 组。ReVeal、Devign、DiverseVul 的平均测试 PR-AUC 分别为 0.30718、0.58374、0.16412。交叉拟合在九个数据集与种子配对上均提高测试 PR-AUC。相对同预算仅标记续训，加入未标记自蒸馏的平均变化分别为 +0.00616、−0.00284、+0.00008。[方法、完整消融和复现命令](cfkd/README.md) · [六项指标的均值与标准差](cfkd/aggregate.csv) · [已有基线测试](cfkd/baseline_tests.csv)
+
 ## 交叉拟合群体风险校正与单模型蒸馏
 
 三个数据集均完成 C1–C6 的七个续训组，并复用原 A8 作为 C0。真实对应的双教师规则 C3 改善了 U 上的群体风险拟合。相对同预算、未校正的 C6，选定学生的测试 PR-AUC 在 ReVeal、Devign、DiverseVul 分别变化 −0.00265、+0.00115、−0.00453。三个数据集的选定学生均已用单个 CodeBERT 检查点核对推理。[完整分析](crossfit_calibration/README.md) · [验证及测试指标](crossfit_calibration/metrics.csv) · [历史基线测试对照](crossfit_calibration/test_comparison.csv)

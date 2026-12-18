@@ -28,7 +28,7 @@ PANEL = 2048
 BATCH = 32
 
 
-def original_data(dataset):
+def original_data(dataset, seed=SEED):
     rows, splits = dataset_rows(dataset)
     archive = (Path('results/event_runs/diversevul/splits.csv') if dataset == 'diversevul'
                else Path(f'results/factorial_{dataset}/splits.csv'))
@@ -36,8 +36,8 @@ def original_data(dataset):
     recorded = [(int(r['source_row']), r['split']) for r in read_csv(archive)]
     if recorded != expected or len({source for source, _ in expected}) != len(expected):
         raise ValueError(f'Dataset split does not match {archive}')
-    full, _ = load_initial(dataset, SEED, rows, splits['train'], 10)
-    half = nested_half(full, SEED)
+    full, _ = load_initial(dataset, seed, rows, splits['train'], 10)
+    half = nested_half(full, seed)
     return rows, splits, {5: half, 10: full}
 
 
