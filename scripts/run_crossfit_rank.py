@@ -1,7 +1,8 @@
 """Matched 10% continuation of the selected CFKD Before SSL student."""
 
 import argparse
-from fcntl import LOCK_EX, flock
+from contextlib import contextmanager
+from fcntl import LOCK_EX, LOCK_UN, flock
 from pathlib import Path
 from time import perf_counter
 
@@ -28,6 +29,17 @@ ROOT = Path('results/crossfit_rank')
 MAIN = ('cflr', 'cfrst')
 CONTROLS = ('pn', 'pnu', 'ssl', 'global_pu', 'local_pn', 'local_pu', 'cfrst_shuffled')
 ARMS = MAIN + CONTROLS
+
+
+@contextmanager
+def exclusive(path):
+    with path.open('a') as lock:
+        flock(lock, LOCK_EX)
+        try:
+            yield
+        finally:
+            # Explicit release is needed after a competing open on the shared mount.
+            flock(lock, LOCK_UN)
 
 
 def inputs(dataset, seed, device):
@@ -142,12 +154,12 @@ def tokens(data):
     path = root/'tokens.npz'
     ids = sorted(data.splits['train']+data.valid+data.splits['test'])
     source = [data.rows[i].source_row for i in ids]
-    with (root/'tokens.lock').open('a') as lock:
-        flock(lock, LOCK_EX)
-        if not path.exists():
-            _, values = tokenize([data.rows[i] for i in ids], data.cfg['model'], 512)
-            data.combine(path, dict(source=source, lengths=np.array(list(map(len,values))),
-                                    tokens=np.concatenate(values, dtype=np.int32)))
+    if not path.exists():
+        with exclusive(root/'tokens.lock'):
+            if not path.exists():
+                _, values = tokenize([data.rows[i] for i in ids], data.cfg['model'], 512)
+                data.combine(path, dict(source=source, lengths=np.array(list(map(len,values))),
+                                        tokens=np.concatenate(values, dtype=np.int32)))
     with np.load(path) as f:
         np.testing.assert_array_equal(f['source'], source)
         data.inputs = dict(zip(ids, (a.tolist() for a in np.split(f['tokens'], f['lengths'].cumsum()[:-1])), strict=True))
@@ -206,19 +218,18 @@ def run(dataset, seed, arms, device):
         return
     data, base, checkpoint, config = inputs(dataset, seed, device)
     tokens(data)
-    with (out/'prepare.lock').open('a') as lock:
-        flock(lock, LOCK_EX)
-        if not (out/'preparation.json').exists():
-            torch.cuda.reset_peak_memory_stats()
-            prepare(data, base, checkpoint)
-        if read(out/'preparation.json')['checkpoint'] != str(checkpoint):
-            raise ValueError('Incompatible preparation')
+    if not (out/'preparation.json').exists():
+        with exclusive(out/'prepare.lock'):
+            if not (out/'preparation.json').exists():
+                torch.cuda.reset_peak_memory_stats()
+                prepare(data, base, checkpoint)
+    if read(out/'preparation.json')['checkpoint'] != str(checkpoint):
+        raise ValueError('Incompatible preparation')
     with np.load(out/'relations.npz') as cache:
         for key, ids in data.target_ids().items():
             np.testing.assert_array_equal(cache[key], ids)
         for arm in arms:
-            with (out/f'{arm}.lock').open('a') as lock:
-                flock(lock, LOCK_EX)
+            with exclusive(out/f'{arm}.lock'):
                 folder = out/arm
                 if (folder/'test.json').exists():
                     continue
