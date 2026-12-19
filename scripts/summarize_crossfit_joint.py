@@ -7,7 +7,7 @@ import numpy as np
 from scipy.special import rel_entr
 
 from scripts.run_cfkd import BEFORE, PREVIOUS_KD, ROOT as CFKD
-from scripts.run_crossfit_joint import ARMS, BATCH, CONDITIONAL, CONDITIONAL_ARMS, ROOT
+from scripts.run_crossfit_joint import BATCH, CONDITIONAL, ROOT, experiment
 from scripts.run_pnu_representation import read
 from scripts.summarize_crossfit_completion import make_parser, compare
 from src.evaluation import CLASSIFICATION_METRICS
@@ -25,19 +25,19 @@ def decomposition(teacher, student):
                 marginal_kl=marginal, teacher_prior=m[1], student_prior=n[1])
 
 
-def collect(dataset, seed, conditional=False):
+def collect(dataset, seed, root, arms):
+    conditional = root==CONDITIONAL
     base = CFKD / dataset / f'seed{seed}'
     shared = ROOT / dataset / f'seed{seed}'
     pointwise = PREVIOUS_KD/dataset/'distill/A5' if seed==42 else shared/'no_l'
     methods = dict(before_ssl=base/BEFORE, cfkd=base/'cfkd')
-    if conditional:
-        out = CONDITIONAL/dataset/f'seed{seed}'
-        methods.update(pointwise=pointwise)
-        arms = CONDITIONAL_ARMS
+    out = root/dataset/f'seed{seed}'
+    if root==ROOT:
+        methods['no_l'] = pointwise
     else:
-        out = shared
-        methods.update(no_l=pointwise, no_u=base/'initial_students/without_feature_distillation')
-        arms = ARMS
+        methods['pointwise'] = pointwise
+    if not conditional:
+        methods['no_u'] = base/'initial_students/without_feature_distillation'
     methods.update({a:out/a for a in arms})
     setup = read(out/arms[0]/'config.json')
     prep = read(shared/'preparation.json')
@@ -51,7 +51,7 @@ def collect(dataset, seed, conditional=False):
         fields = ('seed','max_length','steps','warmup_steps','learning_rate','weight_decay','bf16',
                   'eval_batch_size','temperature','micro_batch')
         draws = BATCH*setup['steps']
-        uses_l = arm in ('before_ssl','cfkd','no_u') if conditional else arm!='no_l'
+        uses_l = arm in ('before_ssl','cfkd','no_u') if root!=ROOT else arm!='no_l'
         l_count = draws*(2 if arm=='repeat_l' else 1) if uses_l else 0
         expected = dict(setup,arm=arm,repeat_labeled=arm=='repeat_l')
         if conditional:
@@ -79,10 +79,8 @@ def collect(dataset, seed, conditional=False):
 
 def main():
     parser = make_parser(__doc__)
-    parser.add_argument('--conditional',action='store_true')
-    args = parser.parse_args()
-    root, full = (CONDITIONAL,'balanced') if args.conditional else (ROOT,'joint')
-    rows = [r for d in args.datasets for seed in args.seed for r in collect(d,seed,args.conditional)]
+    args,root,arms,full = experiment(parser)
+    rows = [r for d in args.datasets for seed in args.seed for r in collect(d,seed,root,arms)]
     contrasts = compare(root,rows,full)
     report = root/'README.md'
     marker = '<!-- validation results -->'
@@ -100,7 +98,8 @@ def main():
         diffs = [r['pr_auc'] for r in contrasts if r['reference']==arm]
         if arm not in ('before_ssl','cfkd'):
             passed &= mean(diffs)>0
-        lines.append(f"- 相对 {arm} 的平均验证 PR-AUC 差值为 {mean(diffs):+.5f}，严格提高 {sum(x>0 for x in diffs)}/{len(diffs)}。")
+        change = f'{mean(diffs):+.5f}' if abs(mean(diffs))>=5e-6 else f'{mean(diffs):+.3g}'
+        lines.append(f"- 相对 {arm} 的平均验证 PR-AUC 差值为 {change}，严格提高 {sum(x>0 for x in diffs)}/{len(diffs)}。")
     lines += ['', '通过初步验证条件，仍需复核。' if passed else '未通过预定条件，尚不能支持完整方法的假设。']
     report.write_text('\n'.join(lines)+'\n')
     print('\n'.join(lines[-9:]))

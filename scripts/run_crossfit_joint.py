@@ -21,6 +21,20 @@ ROOT = Path('results/crossfit_joint')
 ARMS = ('joint','shuffled','within','repeat_l')
 CONDITIONAL = Path('results/crossfit_conditional')
 CONDITIONAL_ARMS = ('balanced','no_u','prior','within','shuffled')
+POINTWISE = Path('results/crossfit_pointwise')
+POINTWISE_ARMS = ('within','shuffled')
+
+
+def experiment(parser):
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--conditional',action='store_true')
+    mode.add_argument('--pointwise',action='store_true')
+    args = parser.parse_args()
+    if args.pointwise:
+        return args,POINTWISE,POINTWISE_ARMS,'pointwise'
+    if args.conditional:
+        return args,CONDITIONAL,CONDITIONAL_ARMS,'balanced'
+    return args,ROOT,ARMS,'joint'
 
 
 def teachers(data,base,out):
@@ -62,9 +76,10 @@ def teachers(data,base,out):
     return teachers
 
 
-def run(dataset,seed,methods,device,conditional):
+def run(dataset,seed,methods,device,root):
+    conditional = root==CONDITIONAL
     shared = ROOT/dataset/f'seed{seed}'
-    out = CONDITIONAL/dataset/f'seed{seed}' if conditional else shared
+    out = root/dataset/f'seed{seed}'
     out.mkdir(parents=True,exist_ok=True)
     shared.mkdir(parents=True,exist_ok=True)
     with exclusive(shared/'run.lock'):
@@ -78,13 +93,13 @@ def run(dataset,seed,methods,device,conditional):
         protocol(shared,dict(cfkd=config,objective='KL on L plus KL on U from update 1',
                           shuffle_seed=seed+3,repeat_seed=seed+4))
         heads = teachers(data,base,shared)
-        if conditional:
+        if root!=ROOT:
             protocol(out,dict(cfkd=config,targets=str(shared/'targets.npz'),shuffle_seed=seed+3,
-                              objective='KL over examples conditional on class'))
+                              objective='KL over examples conditional on class' if conditional else 'pointwise KL on U'))
         steps = config['steps']
         orders = step_orders(data,steps)
         for arm in pending:
-            uses_l = arm=='no_u' if conditional else arm!='no_l'
+            uses_l = arm=='no_u' or (root==ROOT and arm!='no_l')
             cfg = stage_config(data,config,'semi_supervised',False,retention=uses_l,unlabeled=arm!='no_u')
             head,targets = heads['within' if arm=='within' else 'cross']
             batches = orders
@@ -108,14 +123,12 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('datasets',nargs='+',choices=DATASETS)
     parser.add_argument('--seed',type=int,nargs='+',choices=SEEDS,default=[42])
-    parser.add_argument('--conditional',action='store_true')
     parser.add_argument('--arms',nargs='+')
-    args = parser.parse_args()
-    available = CONDITIONAL_ARMS if args.conditional else ARMS
+    args,root,available,_ = experiment(parser)
     if args.arms and not set(args.arms)<=set(available):
         parser.error(f'Choose methods from {available}')
     if torch.cuda.device_count()!=1 or not torch.cuda.is_bf16_supported():
         raise RuntimeError('Select one BF16 GPU')
     for seed in args.seed:
         for dataset in args.datasets:
-            run(dataset,seed,args.arms or available,torch.device('cuda:0'),args.conditional)
+            run(dataset,seed,args.arms or available,torch.device('cuda:0'),root)

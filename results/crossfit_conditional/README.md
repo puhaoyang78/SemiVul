@@ -25,3 +25,40 @@
 CUDA_VISIBLE_DEVICES=0 python -u -m scripts.run_crossfit_joint reveal devign --conditional --seed 42
 python -m scripts.summarize_crossfit_joint reveal devign --conditional --seed 42
 ```
+
+<!-- validation results -->
+
+## 验证结果
+
+[六项指标和训练用量](validation.csv) · [完整方法减对照](paired_differences.csv)
+
+| 数据集 | 种子 | 方法 | PR-AUC | MCC | 教师至学生 KL | 标记代码曝光 | 未标记代码曝光 |
+|---|---:|---|---:|---:|---:|---:|---:|
+| reveal | 42 | before_ssl | 0.26898 | 0.30270 | 0.004814 | 14752 | 0 |
+| reveal | 42 | cfkd | 0.27011 | 0.30452 | 0.005835 | 14752 | 14752 |
+| reveal | 42 | pointwise | 0.25254 | 0.26335 | 0.009196 | 0 | 14752 |
+| reveal | 42 | balanced | 0.25016 | 0.29074 | 0.004156 | 0 | 14752 |
+| reveal | 42 | no_u | 0.26497 | 0.29228 | 0.006046 | 14752 | 0 |
+| reveal | 42 | prior | 0.24392 | 0.28092 | 0.005952 | 0 | 14752 |
+| reveal | 42 | within | 0.18143 | 0.16785 | 0.089363 | 0 | 14752 |
+| reveal | 42 | shuffled | 0.13450 | 0.09697 | 0.127979 | 0 | 14752 |
+| devign | 42 | before_ssl | 0.57018 | 0.22135 | 0.003149 | 17632 | 0 |
+| devign | 42 | cfkd | 0.57507 | 0.23074 | 0.004165 | 17632 | 17632 |
+| devign | 42 | pointwise | 0.57279 | 0.21972 | 0.003758 | 0 | 17632 |
+| devign | 42 | balanced | 0.57516 | 0.22137 | 0.003612 | 0 | 17632 |
+| devign | 42 | no_u | 0.57465 | 0.22375 | 0.003785 | 17632 | 0 |
+| devign | 42 | prior | 0.57413 | 0.23353 | 0.006081 | 0 | 17632 |
+| devign | 42 | within | 0.56970 | 0.20373 | 0.210382 | 0 | 17632 |
+| devign | 42 | shuffled | 0.48938 | 0.07781 | 0.026681 | 0 | 17632 |
+
+CFKD 仅列第二阶段用量，另需 Before SSL。时间包含训练、验证、保存和重载校验。共用准备时间只计一次。
+
+- 相对 before_ssl 的平均验证 PR-AUC 差值为 -0.00692，严格提高 1/2。
+- 相对 cfkd 的平均验证 PR-AUC 差值为 -0.00993，严格提高 1/2。
+- 相对 pointwise 的平均验证 PR-AUC 差值为 -3.47e-06，严格提高 1/2。
+- 相对 no_u 的平均验证 PR-AUC 差值为 -0.00715，严格提高 1/2。
+- 相对 prior 的平均验证 PR-AUC 差值为 +0.00364，严格提高 2/2。
+- 相对 within 的平均验证 PR-AUC 差值为 +0.03710，严格提高 2/2。
+- 相对 shuffled 的平均验证 PR-AUC 差值为 +0.10072，严格提高 2/2。
+
+未通过预定条件，尚不能支持完整方法的假设。
