@@ -7,6 +7,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
+from itertools import zip_longest
 from pathlib import Path
 
 RANK = Path('results/crossfit_rank')
@@ -113,6 +114,7 @@ def publish(root, title):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--publish',action='store_true',help='Commit and push only completed stage reports')
+    parser.add_argument('--gpu',type=int,choices=(0,1),help='Serialize the whole comparison queue on this GPU')
     args = parser.parse_args()
     RANK.mkdir(exist_ok=True)
     with (RANK/'queue.lock').open('a') as lock:
@@ -122,13 +124,24 @@ def main():
                 formal = isinstance(phase,int)
                 root = FORMAL if formal else RANK
                 lanes = baseline_jobs(datasets,phase) if formal else rank_jobs(datasets,phase)
+                if not any(lanes) and not formal and (RANK/'metrics.csv').exists():
+                    import csv
+                    with (RANK/'metrics.csv').open() as stream:
+                        reported = {(r['dataset'], int(r['seed']), r['method']) for r in csv.DictReader(stream)}
+                    if all((d,s,a) in reported for d in datasets for s in SEEDS for a in phase):
+                        continue
                 name = f'formal {phase}%' if formal else 'CFLR and CFRST' if phase==MAIN else 'matched controls'
                 title = 'Report '+name+' on '+' and '.join(datasets)
-                print(datetime.now(timezone.utc),title,'pending per GPU',list(map(len,lanes)),flush=True)
-                with ThreadPoolExecutor(max_workers=len(lanes)) as workers:
-                    tasks = [workers.submit(worker,gpu,jobs) for gpu,jobs in enumerate(lanes)]
-                    for task in tasks:
-                        task.result()
+                if args.gpu is not None:
+                    jobs = [job for step in zip_longest(*lanes) for job in step if job is not None]
+                    print(datetime.now(timezone.utc),title,'GPU',args.gpu,'pending',len(jobs),flush=True)
+                    worker(args.gpu,jobs)
+                else:
+                    print(datetime.now(timezone.utc),title,'pending per GPU',list(map(len,lanes)),flush=True)
+                    with ThreadPoolExecutor(max_workers=len(lanes)) as workers:
+                        tasks = [workers.submit(worker,gpu,jobs) for gpu,jobs in enumerate(lanes)]
+                        for task in tasks:
+                            task.result()
                 final = datasets==LARGE and (phase==30 or phase==CONTROLS)
                 invoke('analyze_formal' if formal else 'summarize_crossfit_rank', [] if final else ['--partial'])
                 if args.publish:

@@ -8,7 +8,7 @@ CFKD（Cross-Fitted Knowledge Distillation）通过交叉拟合教师和固定�
 
 ## 论文实验队列
 
-在项目 Python 环境中运行 `python -u -m scripts.run_paper_queue`。队列先在 GPU0、GPU1 上分别训练 CFLR、CFRST，再运行 ReVeal 和 Devign 的对照及正式基线。DiverseVul 阶段只用 GPU0。加 `--publish` 会在每阶段结束后提交指定结果表和小型 JSON，并推送到 origin/main。重新执行会检查已完成的任务，训练日志在 `results/crossfit_rank/gpu{0,1}.log`。新方法从最近一次保存的优化器状态恢复。PILOT 复用已完成的训练阶段，SSVD 复用已完成的教师，两者中断的迭代部分从该阶段起点重新执行。正式环境依赖见[基线说明](results/formal/README.md)。
+当前使用 `python -u -m scripts.run_paper_queue --gpu 1 --publish` 串行补齐原实验，将 GPU0 留给新方法验证。省略 `--gpu` 时，队列先在 GPU0、GPU1 上分别训练 CFLR、CFRST，再运行 ReVeal 和 Devign 的对照及正式基线。默认双卡队列进入 DiverseVul 阶段后只用 GPU0。加 `--publish` 会在每阶段结束后提交指定结果表和小型 JSON，并推送到 origin/main。重新执行会检查已完成的任务，训练日志在 `results/crossfit_rank/gpu{0,1}.log`。新方法从最近一次保存的优化器状态恢复。PILOT 复用已完成的训练阶段，SSVD 复用已完成的教师，两者中断的迭代部分从该阶段起点重新执行。正式环境依赖见[基线说明](results/formal/README.md)。
 
 ## 半监督基线复现
 
