@@ -1,0 +1,62 @@
+{
+  "cfkd": {
+    "dataset": "reveal",
+    "seed": 123456,
+    "labeled_fraction": 0.1,
+    "label_source": "results/baseline_reproduction/unified/reveal/seed123456/label10/labeled.csv",
+    "folds": {
+      "A": {
+        "0": 740,
+        "1": 79
+      },
+      "B": {
+        "0": 740,
+        "1": 79
+      }
+    },
+    "fold_training": {
+      "seed": 123456,
+      "steps": 359,
+      "warmup_steps": 36,
+      "learning_rate": 2e-05,
+      "weight_decay": 0.01,
+      "bf16": true,
+      "max_length": 512,
+      "eval_batch_size": 128,
+      "model": "/home/PublicData/PHY-data/resource/codebert-base",
+      "torch": "2.9.1+cu128",
+      "transformers": "4.57.3",
+      "batch_size": 16
+    },
+    "fold_assignment": "archived 10% split and nested_half by seed",
+    "steps": 461,
+    "unlabeled_count": 14746,
+    "distill_batch": 32,
+    "optimizer": "AdamW",
+    "warmup_fraction": 0.1,
+    "gradient_clip": 1.0,
+    "ssl_bucketing_window": 1024,
+    "validation_selection": "PR-AUC; earliest tie",
+    "threshold_selection": "validation maximum MCC"
+  },
+  "mlm": "results/mlm_pnu/reveal/seed42/label5/staged/mlm",
+  "mlm_epochs": 5,
+  "risk_batch": [
+    8,
+    8,
+    16
+  ],
+  "unlabeled_matching": "minimize total cosine distance; one-to-one U batch permutation",
+  "risk_mixture": [
+    0.5,
+    0.5
+  ],
+  "validation_quarters": [
+    25,
+    50,
+    75,
+    100
+  ],
+  "student_init": "/home/PublicData/PHY-data/resource/codebert-base",
+  "student_phase": "teacher_to_student"
+}

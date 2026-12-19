@@ -41,8 +41,8 @@ class CrossFitInputs:
         self.pos_l = {i: j for j, i in enumerate(self.labeled)}
         self.pos_u = {i: j for j, i in enumerate(self.pool)}
 
-    def tokenize_train(self):
-        token_positions = sorted(set(self.labeled) | set(self.valid) | set(self.pool))
+    def tokenize_train(self, unlabeled=None):
+        token_positions = sorted(set(self.labeled) | set(self.valid) | set(self.pool if unlabeled is None else unlabeled))
         print(self.dataset, 'tokenizing', len(token_positions), 'train and validation functions', flush=True)
         self.tokenizer, tokens = tokenize([self.rows[i] for i in token_positions], self.cfg['model'], self.cfg['max_length'])
         self.inputs = dict(zip(token_positions, tokens, strict=True))
@@ -131,10 +131,10 @@ class CrossFitData(CrossFitInputs):
             raise ValueError(f'Archived validation rows differ for {dataset}')
 
 
-def fit_head(data, labels, features, name, pooled=False):
+def fit_head(data, labels, features, name, pooled=False, *, checkpoints=None):
     cfg = dict(data.cfg, batch_size=32 if pooled else 16)
     model, _, _, _ = train_risk(cfg['model'], data.tokenizer, data.inputs, labels, [], 'pn', cfg, data.device, name,
-                                cls_features=features)
+                                cls_features=features, checkpoints=checkpoints)
     return model.classifier.eval().requires_grad_(False)
 
 

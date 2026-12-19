@@ -1,5 +1,9 @@
 # SemiVul 动机实验
 
+## 批次表征匹配的 PNU 与交叉拟合
+
+完成 ReVeal、Devign、DiverseVul 的 10% 标注、三种子、六组对照。相对普通 PNU 交叉拟合，批次匹配使单模型的平均测试 PR-AUC 分别提高 0.01354、0.00361、0.00515。三个数据集的余弦距离都下降，负例抵消 MAE 仅在 DiverseVul 小幅改善。相对已有 CFKD，单模型在 Devign 提高 0.02310，在 ReVeal 和 DiverseVul 下降。[方法、完整结果和运行命令](matched_pnu_crossfit/README.md) · [教师与学生逐种子指标](matched_pnu_crossfit/metrics.csv) · [风险诊断](matched_pnu_crossfit/risk_aggregate.csv)
+
 ## CFKD 与组件消融
 
 CFKD 在三套数据的 10% 标注条件下完成六组对照和三个种子，共 54 组。ReVeal、Devign、DiverseVul 的平均测试 PR-AUC 分别为 0.30718、0.58374、0.16412。交叉拟合在九个数据集与种子配对上均提高测试 PR-AUC。相对同预算仅标记续训，加入未标记自蒸馏的平均变化分别为 +0.00616、−0.00284、+0.00008。[方法、完整消融和复现命令](cfkd/README.md) · [六项指标的均值与标准差](cfkd/aggregate.csv) · [已有基线测试](cfkd/baseline_tests.csv)

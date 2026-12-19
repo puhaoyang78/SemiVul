@@ -1,0 +1,21 @@
+{
+  "classification": {
+    "seed": 1234,
+    "steps": 359,
+    "warmup_steps": 36,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "bf16": true,
+    "max_length": 512,
+    "eval_batch_size": 128,
+    "model": "/home/PublicData/PHY-data/resource/codebert-base",
+    "torch": "2.9.1+cu128",
+    "transformers": "4.57.3",
+    "batch_size": 32
+  },
+  "fold": "A",
+  "objective": "nnnu",
+  "mlm": "results/mlm_pnu/reveal/seed42/label5/staged/mlm",
+  "unlabeled_batch_order": "native",
+  "uses_unlabeled": true
+}

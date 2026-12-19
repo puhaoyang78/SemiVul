@@ -147,7 +147,11 @@ def optimize(model, loader, objective, config, device, run_name, checkpoints=Non
             if schedule is not None:
                 schedule.step()
         if checkpoints and step in checkpoints:
-            model.save_pretrained(checkpoints[step])
+            checkpoint = checkpoints[step]
+            if callable(checkpoint):
+                checkpoint(step, model)
+            else:
+                model.save_pretrained(checkpoint)
         loss_sum += loss.detach()
         if step % 25 == 0 or step == steps:
             mean_loss = loss_sum.item() / ((step - 1) % 25 + 1)

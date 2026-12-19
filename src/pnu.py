@@ -128,7 +128,7 @@ def oracle_loss(pn, negative, unlabeled, truth, prior, kind, *, balanced=False):
 def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, name, *, pseudo_labels=None,
                ranking=None, privileged=None, checkpoints=None, margins=None, balanced=False,
                grad_norms=None, capture=None, model_class=AutoModelForSequenceClassification,
-               cls_features=None, relative_precision=None):
+               cls_features=None, relative_precision=None, unlabeled_batch_order=None):
     seed, steps, batch = (config[key] for key in ('seed', 'steps', 'batch_size'))
     if mode not in ('pn', 'nnpu', 'nnnu') or batch % 4:
         raise ValueError('Risk batches require PN, nnPU or nnNU and a multiple of four samples')
@@ -174,6 +174,12 @@ def train_risk(path, tokenizer, inputs, labeled, pool, mode, config, device, nam
     n = sample_schedule(negatives, each, steps, seed + 1)
     u = (sample_schedule(pool, risk_batch // 2, steps, seed + 2) if uses_u_batch
          else np.empty((steps, 0), dtype=int))
+    if unlabeled_batch_order is not None:
+        order = np.asarray(unlabeled_batch_order)
+        if (not uses_u_batch or order.shape != (steps,) or order.dtype.kind not in 'iu'
+                or not np.array_equal(np.sort(order), np.arange(steps))):
+            raise ValueError('Unlabeled batch order must permute all scheduled batches once')
+        u = u[order]
     q = (sample_schedule(sorted(pseudo_labels), pseudo_batch, steps, seed + 3) if pseudo_batch
          else np.empty((steps, 0), dtype=int))
     random.seed(seed)
