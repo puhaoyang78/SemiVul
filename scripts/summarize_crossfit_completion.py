@@ -39,11 +39,11 @@ def collect(dataset,seed):
                    **{k:rec[k] for k in CLASSIFICATION_METRICS},seconds=usage['seconds'],**extra)
 
 
-def arguments(description):
+def make_parser(description):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument('datasets',nargs='+',choices=DATASETS)
     parser.add_argument('--seed',type=int,nargs='+',choices=SEEDS,default=[42])
-    return parser.parse_args()
+    return parser
 
 
 def compare(root,rows,method_name):
@@ -61,7 +61,7 @@ def compare(root,rows,method_name):
 
 
 def main():
-    args = arguments(__doc__)
+    args = make_parser(__doc__).parse_args()
     rows = [r for d in args.datasets for seed in args.seed for r in collect(d,seed)]
     contrasts = compare(ROOT,rows,'paired')
     report = ROOT/'README.md'

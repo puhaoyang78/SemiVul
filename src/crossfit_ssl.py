@@ -21,6 +21,20 @@ def probability_distillation(logits, probability):
     return F.kl_div(logits.log_softmax(dim=1), q, reduction='batchmean')
 
 
+def conditional_distillation(logits, probability, weighting):
+    """Match the two distributions over functions conditional on a class in this batch."""
+    if weighting not in ('balanced', 'prior'):
+        raise ValueError(weighting)
+    target = torch.stack((1 - probability, probability), dim=1)
+    mass = target.sum(dim=0)
+    # All archived teacher probabilities are soft. A missing class has no defined conditional.
+    log_conditional = logits.log_softmax(dim=1).log_softmax(dim=0)
+    per_class = F.kl_div(log_conditional, target / mass, reduction='none').sum(dim=0)
+    loss = per_class.mean() if weighting == 'balanced' else per_class @ (mass / len(target))
+    return loss, dict(negative_kl=per_class[0].detach(), positive_kl=per_class[1].detach(),
+                      teacher_prior=mass[1].detach()/len(target))
+
+
 def distillation(logits, representation, probability, target):
     return probability_distillation(logits, probability), F.mse_loss(representation, target)
 

@@ -15,7 +15,8 @@ from scripts.run_crossfit_risk import shuffled_indices
 from scripts.run_icvul import write_csv, write_json
 from scripts.run_pnu import DATASETS
 from scripts.run_pnu_representation import read
-from src.crossfit_ssl import STATE_ADAPTIVE, PowerEMA, distillation, head_outputs, prediction_risk, probability_distillation
+from src.crossfit_ssl import (STATE_ADAPTIVE, PowerEMA, conditional_distillation, distillation, head_outputs,
+                              prediction_risk, probability_distillation)
 from src.model import adamw_schedule, batches, length_groups, pad_inputs, predict, tokenize
 from src.pnu import sample_schedule
 
@@ -61,18 +62,25 @@ def distill_loss(arm, cls, logits, representation, probability, target, *, featu
 def semi_supervised_distill_step(model, data, cfg, targets, labeled, unlabeled):
     model.classifier.eval()
     info, tokens, padded = {}, 0, 0
-    for part, ids, positions in (('labeled', labeled, data.pos_l), ('unlabeled', unlabeled, data.pos_u)):
+    second = ('repeat', unlabeled, data.pos_l) if cfg.get('repeat_labeled') else ('unlabeled', unlabeled, data.pos_u)
+    for part, ids, positions in (('labeled', labeled, data.pos_l), second):
         if ids is None:
             continue
         batch = pad_inputs(data.tokenizer, data.inputs, ids).to(data.device)
         idx = [positions[i] for i in ids]
-        p = torch.from_numpy(targets['l_p' if part == 'labeled' else 'u_p'][idx]).to(data.device)
+        p = torch.from_numpy(targets['u_p' if part == 'unlabeled' else 'l_p'][idx]).to(data.device)
         feature = part == 'labeled' and cfg.get('feature_distillation', True)
         with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
             if feature:
                 _, logits, representation, _ = forward(model, batch, cfg['micro_batch'])
             else:
                 logits = model(**batch).logits.float()
+        if cfg.get('conditional'):
+            if (labeled is None) == (unlabeled is None) or feature:
+                raise ValueError('Conditional transfer needs exactly one input source and soft targets')
+            loss, stats = conditional_distillation(logits, p, cfg['conditional'])
+            loss.backward()
+            return loss.detach(), stats, int(batch['attention_mask'].sum()), batch['input_ids'].numel()
         if feature:
             r = torch.from_numpy(targets['l_r'][idx]).to(data.device)
             kl, mse = distillation(logits, representation, p, r)
@@ -212,7 +220,7 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after, *, c
     uses_u = arm not in NO_U and phase != 'teacher_to_student' and cfg.get('unlabeled_distillation', True)
     torch.manual_seed(cfg['seed'])
     model = load_model(cfg['model'], data.device)
-    if is_distill:
+    if is_distill or (is_correction and head is not None):
         model.classifier.load_state_dict(head.state_dict())
     if is_distill or is_correction or continuation:
         model.classifier.requires_grad_(False)
@@ -329,7 +337,9 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after, *, c
                   label_ignored_draws=cfg['steps']*32 if labeled_distillation else 0,
                   unpadded_tokens=int(sum(r['tokens'] for r in history)), quarter_means=compact_history(history)),
                   inference=inference)
-    if continuation:
+    if cfg.get('repeat_labeled'):
+        result['usage'].update(label_ignored_draws=2*BATCH*cfg['steps'], unlabeled_draws=0, unlabeled_distinct=0)
+    if usage is not None:
         result['usage'].update(usage, peak_mib=torch.cuda.max_memory_allocated(data.device)/2**20)
     write_json(decision, result)
     path.unlink(missing_ok=True)
