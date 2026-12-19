@@ -63,6 +63,30 @@ def fraction(number, total):
     return float(number/total) if total else None
 
 
+def tie_boundaries(groups, teacher, truth):
+    """Post-selection check of stable tie breaking before any relative-score filtering."""
+    total = tied = correct = wrong = 0
+    expected_correct = expected_wrong = 0.
+    for cell in np.unique(groups.T,axis=0):
+        ids = np.flatnonzero((groups.T==cell).all(1))
+        ids = ids[np.argsort(teacher[ids],kind='stable')]
+        starts = np.r_[0, np.flatnonzero(np.diff(teacher[ids]))+1]
+        sizes = np.diff(np.r_[starts, len(ids)])
+        positive = np.add.reduceat(truth[ids],starts)/sizes
+        # Each boundary takes the last row of one tie block and first row of the next.
+        low, high = truth[ids[starts[1:]-1]], truth[ids[starts[1:]]]
+        total += len(low)
+        tied += int(((sizes[:-1]>1) | (sizes[1:]>1)).sum())
+        correct += int((high>low).sum())
+        wrong += int((high<low).sum())
+        expected_correct += float(((1-positive[:-1])*positive[1:]).sum())
+        expected_wrong += float((positive[:-1]*(1-positive[1:])).sum())
+    return dict(boundaries=total, boundaries_with_ties=tied, stable_cross_class=correct+wrong,
+                stable_correct=correct, stable_accuracy=fraction(correct,correct+wrong),
+                uniform_cross_class=expected_correct+expected_wrong, uniform_correct=expected_correct,
+                uniform_accuracy=fraction(expected_correct,expected_correct+expected_wrong))
+
+
 def diagnose(dataset, seed, path):
     # Called only when all nine continuation arms and all seeds of this dataset are selected.
     data, _, _, cfg = inputs(dataset,seed,'cpu')
@@ -113,7 +137,8 @@ def diagnose(dataset, seed, path):
             teacher_errors = different & ~teacher_right
             fixed = int((teacher_errors & relative_right).sum())
             added = int((teacher_right & ~relative_right).sum())
-            yield dict(**shared,method=arm,comparisons=len(pairs),cross_class=int(different.sum()),
+            boundaries = tie_boundaries(cache['gu'],cache['teacher'],truth) if arm=='cfrst' else {}
+            yield dict(**shared,**boundaries,method=arm,comparisons=len(pairs),cross_class=int(different.sum()),
                        same_class=int((~different).sum()),cross_class_rate=float(different.mean()),
                        teacher_errors=int(teacher_errors.sum()),teacher_correct=int(teacher_right.sum()),
                        fixed=fixed,added=added,correction_rate=fraction(fixed,teacher_errors.sum()),
@@ -205,6 +230,15 @@ def main():
             v = [f'{r[k]:.4f}' if r.get(k) is not None else '—' for k in
                  ('cross_class_rate','relative_accuracy','teacher_accuracy','correction_rate','new_error_rate')]
             lines.append(f"| {r['dataset']} | {r['seed']} | {NAMES[r['method']]} | {r['comparisons']} | "+' | '.join(v)+' |')
+        lines += ['', '### 教师同分与相邻配对', '',
+                  '在区域交集内，先检查所有相邻不同教师分数的分界，再考虑相对分数筛选。稳定排序取低分块最后一行与高分块第一行。若同分块内部行序和类别有关，即使排除了同分对，两个端点仍可能有偏。均匀列按块内各取一行时的期望正确数除以期望异类数计算。该诊断不改变训练关系，也不代表重新训练的结果。','',
+                  '| 数据集 | 种子 | 分界数 | 涉及同分块 | 稳定排序异类数 | 教师准确率 | 块内均匀时教师准确率 |',
+                  '|---|---:|---:|---:|---:|---:|---:|']
+        for r in diagnostics:
+            if r['method']=='cfrst':
+                values = [f'{r[k]:.4f}' if r[k] is not None else '—' for k in ('stable_accuracy','uniform_accuracy')]
+                lines.append(f"| {r['dataset']} | {r['seed']} | {r['boundaries']} | {r['boundaries_with_ties']} | "
+                             f"{r['stable_cross_class']} | "+' | '.join(values)+' |')
     report.write_text('\n'.join(lines)+'\n')
     print(len(metrics),'test results,',len(deltas),'paired differences,',len(diagnostics),'diagnostics')
 
