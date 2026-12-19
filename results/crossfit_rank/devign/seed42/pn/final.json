@@ -1,0 +1,144 @@
+{
+  "dataset": "devign",
+  "arm": "pn",
+  "selected": {
+    "step": 138,
+    "training_percent": 25,
+    "threshold": 0.8998277187347412,
+    "mcc": 0.22375288338242855,
+    "f1": 0.16979591836734695,
+    "precision": 0.9811320754716981,
+    "recall": 0.09294012511170688,
+    "roc_auc": 0.580400691236797,
+    "pr_auc": 0.5887359762664188,
+    "brier": 0.28177889127700473,
+    "mean_probability": 0.32532234699094253
+  },
+  "last": {
+    "step": 551,
+    "training_percent": 100,
+    "threshold": 0.9867772459983826,
+    "mcc": 0.21591182404138196,
+    "f1": 0.15637860082304528,
+    "precision": 0.9895833333333334,
+    "recall": 0.08489722966934764,
+    "roc_auc": 0.5621564676938317,
+    "pr_auc": 0.575470425625116,
+    "brier": 0.35957633147520224,
+    "mean_probability": 0.37347918895385707
+  },
+  "validation": [
+    {
+      "step": 138,
+      "training_percent": 25,
+      "threshold": 0.8998277187347412,
+      "mcc": 0.22375288338242855,
+      "f1": 0.16979591836734695,
+      "precision": 0.9811320754716981,
+      "recall": 0.09294012511170688,
+      "roc_auc": 0.580400691236797,
+      "pr_auc": 0.5887359762664188,
+      "brier": 0.28177889127700473,
+      "mean_probability": 0.32532234699094253
+    },
+    {
+      "step": 276,
+      "training_percent": 50,
+      "threshold": 0.9785493016242981,
+      "mcc": 0.23466327994200564,
+      "f1": 0.1803411860276198,
+      "precision": 0.9910714285714286,
+      "recall": 0.09919571045576407,
+      "roc_auc": 0.572217489259989,
+      "pr_auc": 0.584443362102786,
+      "brier": 0.312531318148148,
+      "mean_probability": 0.48242829501641055
+    },
+    {
+      "step": 414,
+      "training_percent": 75,
+      "threshold": 0.982557475566864,
+      "mcc": 0.2171234193090005,
+      "f1": 0.15789473684210525,
+      "precision": 0.9896907216494846,
+      "recall": 0.08579088471849866,
+      "roc_auc": 0.5545671291062373,
+      "pr_auc": 0.56536337361769,
+      "brier": 0.3514067784324624,
+      "mean_probability": 0.28495622229921086
+    },
+    {
+      "step": 551,
+      "training_percent": 100,
+      "threshold": 0.9867772459983826,
+      "mcc": 0.21591182404138196,
+      "f1": 0.15637860082304528,
+      "precision": 0.9895833333333334,
+      "recall": 0.08489722966934764,
+      "roc_auc": 0.5621564676938317,
+      "pr_auc": 0.575470425625116,
+      "brier": 0.35957633147520224,
+      "mean_probability": 0.37347918895385707
+    }
+  ],
+  "checkpoint": "results/crossfit_rank/devign/seed42/pn/update_138",
+  "reload_exact": true,
+  "usage": {
+    "seconds": 120.85519510228187,
+    "steps": 551,
+    "labeled_draws": 8816,
+    "unlabeled_draws": 0,
+    "unlabeled_distinct": 0,
+    "label_ignored_draws": 0,
+    "unpadded_tokens": 3254706,
+    "quarter_means": [
+      {
+        "quarter": 1,
+        "updates": 138,
+        "loss": 0.5415886282057002,
+        "gradient_norm": 7.401409028232962,
+        "negative_objective": 0.0,
+        "tokens": 5875.978260869565,
+        "padded_tokens": 8192.0,
+        "aux": 0.0
+      },
+      {
+        "quarter": 2,
+        "updates": 138,
+        "loss": 0.4269162749034771,
+        "gradient_norm": 13.75659335868946,
+        "negative_objective": 0.0,
+        "tokens": 5971.876811594203,
+        "padded_tokens": 8192.0,
+        "aux": 0.0
+      },
+      {
+        "quarter": 3,
+        "updates": 138,
+        "loss": 0.30806648121147917,
+        "gradient_norm": 18.58226856286975,
+        "negative_objective": 0.0,
+        "tokens": 5843.188405797101,
+        "padded_tokens": 8192.0,
+        "aux": 0.0
+      },
+      {
+        "quarter": 4,
+        "updates": 137,
+        "loss": 0.22136027806431707,
+        "gradient_norm": 18.193310696713247,
+        "negative_objective": 0.0,
+        "tokens": 5936.80291970803,
+        "padded_tokens": 8192.0,
+        "aux": 0.0
+      }
+    ],
+    "labeled_distinct": 1958,
+    "peak_mib": 4932.07568359375
+  },
+  "inference": {
+    "parameters": 124647170,
+    "latency_ms_per_function": 1.8177071251557209,
+    "benchmark_count": 128
+  }
+}

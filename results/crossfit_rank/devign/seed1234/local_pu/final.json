@@ -1,0 +1,149 @@
+{
+  "dataset": "devign",
+  "arm": "local_pu",
+  "selected": {
+    "step": 276,
+    "training_percent": 50,
+    "threshold": 0.8852352499961853,
+    "mcc": 0.22034573564746104,
+    "f1": 0.3015075376884422,
+    "precision": 0.7664233576642335,
+    "recall": 0.1876675603217158,
+    "roc_auc": 0.5694332288941288,
+    "pr_auc": 0.5836962449451135,
+    "brier": 0.3230803395589043,
+    "mean_probability": 0.33987251481762165
+  },
+  "last": {
+    "step": 551,
+    "training_percent": 100,
+    "threshold": 0.976669192314148,
+    "mcc": 0.21813876023001727,
+    "f1": 0.21209740769835037,
+    "precision": 0.8766233766233766,
+    "recall": 0.12064343163538874,
+    "roc_auc": 0.5586898532467672,
+    "pr_auc": 0.5748231979460068,
+    "brier": 0.35628672299034614,
+    "mean_probability": 0.3074279002583436
+  },
+  "validation": [
+    {
+      "step": 138,
+      "training_percent": 25,
+      "threshold": 0.9136765599250793,
+      "mcc": 0.22288752689116612,
+      "f1": 0.17546709991876522,
+      "precision": 0.9642857142857143,
+      "recall": 0.09651474530831099,
+      "roc_auc": 0.563074684798174,
+      "pr_auc": 0.5804855677485976,
+      "brier": 0.3012651911754918,
+      "mean_probability": 0.3578078192447491
+    },
+    {
+      "step": 276,
+      "training_percent": 50,
+      "threshold": 0.8852352499961853,
+      "mcc": 0.22034573564746104,
+      "f1": 0.3015075376884422,
+      "precision": 0.7664233576642335,
+      "recall": 0.1876675603217158,
+      "roc_auc": 0.5694332288941288,
+      "pr_auc": 0.5836962449451135,
+      "brier": 0.3230803395589043,
+      "mean_probability": 0.33987251481762165
+    },
+    {
+      "step": 414,
+      "training_percent": 75,
+      "threshold": 0.9629528522491455,
+      "mcc": 0.21238591383786312,
+      "f1": 0.2077104642014162,
+      "precision": 0.868421052631579,
+      "recall": 0.11796246648793565,
+      "roc_auc": 0.5573412954768134,
+      "pr_auc": 0.571951013375814,
+      "brier": 0.3534412601399784,
+      "mean_probability": 0.2666629538671534
+    },
+    {
+      "step": 551,
+      "training_percent": 100,
+      "threshold": 0.976669192314148,
+      "mcc": 0.21813876023001727,
+      "f1": 0.21209740769835037,
+      "precision": 0.8766233766233766,
+      "recall": 0.12064343163538874,
+      "roc_auc": 0.5586898532467672,
+      "pr_auc": 0.5748231979460068,
+      "brier": 0.35628672299034614,
+      "mean_probability": 0.3074279002583436
+    }
+  ],
+  "checkpoint": "results/crossfit_rank/devign/seed1234/local_pu/update_276",
+  "reload_exact": true,
+  "usage": {
+    "seconds": 242.5030301483348,
+    "steps": 551,
+    "labeled_draws": 8816,
+    "unlabeled_draws": 17632,
+    "unlabeled_distinct": 17619,
+    "label_ignored_draws": 0,
+    "unpadded_tokens": 9714416,
+    "quarter_means": [
+      {
+        "quarter": 1,
+        "updates": 138,
+        "loss": 0.6935498118400574,
+        "gradient_norm": 13.905657450358072,
+        "negative_objective": 0.0,
+        "tokens": 17604.32608695652,
+        "padded_tokens": 24576.0,
+        "aux": 0.29998973918997723
+      },
+      {
+        "quarter": 2,
+        "updates": 138,
+        "loss": 0.4874705592359322,
+        "gradient_norm": 22.185578201128088,
+        "negative_objective": 0.0,
+        "tokens": 17623.043478260868,
+        "padded_tokens": 24576.0,
+        "aux": 0.10238877975422403
+      },
+      {
+        "quarter": 3,
+        "updates": 138,
+        "loss": 0.3190554759964563,
+        "gradient_norm": 25.389980699705042,
+        "negative_objective": 0.028985507246376812,
+        "tokens": 17668.420289855072,
+        "padded_tokens": 24576.0,
+        "aux": -0.0391204951034076
+      },
+      {
+        "quarter": 4,
+        "updates": 137,
+        "loss": 0.21472332270367303,
+        "gradient_norm": 27.988372660031285,
+        "negative_objective": 0.10218978102189781,
+        "tokens": 17626.255474452555,
+        "padded_tokens": 24576.0,
+        "aux": -0.10932771176317313
+      }
+    ],
+    "labeled_distinct": 1958,
+    "coverage": [
+      1.0,
+      1.0
+    ],
+    "comparisons": 28311,
+    "peak_mib": 11470.20068359375
+  },
+  "inference": {
+    "parameters": 124647170,
+    "latency_ms_per_function": 1.8145776145199004,
+    "benchmark_count": 128
+  }
+}

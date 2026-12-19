@@ -1,0 +1,144 @@
+{
+  "dataset": "devign",
+  "arm": "pnu",
+  "selected": {
+    "step": 276,
+    "training_percent": 50,
+    "threshold": 0.8774768114089966,
+    "mcc": 0.2441175286117105,
+    "f1": 0.18932038834951456,
+    "precision": 1.0,
+    "recall": 0.10455764075067024,
+    "roc_auc": 0.5856276984614059,
+    "pr_auc": 0.5957649206301145,
+    "brier": 0.27051848064489253,
+    "mean_probability": 0.39906523893478824
+  },
+  "last": {
+    "step": 551,
+    "training_percent": 100,
+    "threshold": 0.9575962424278259,
+    "mcc": 0.240868293772637,
+    "f1": 0.2016,
+    "precision": 0.9618320610687023,
+    "recall": 0.1126005361930295,
+    "roc_auc": 0.5602089995370221,
+    "pr_auc": 0.5808148205914598,
+    "brier": 0.3350768235132631,
+    "mean_probability": 0.4399879607002806
+  },
+  "validation": [
+    {
+      "step": 138,
+      "training_percent": 25,
+      "threshold": 0.894789457321167,
+      "mcc": 0.241918255109819,
+      "f1": 0.18638573743922204,
+      "precision": 1.0,
+      "recall": 0.10277033065236818,
+      "roc_auc": 0.5709685255768382,
+      "pr_auc": 0.5885993593287051,
+      "brier": 0.26211859484743455,
+      "mean_probability": 0.4285807833867167
+    },
+    {
+      "step": 276,
+      "training_percent": 50,
+      "threshold": 0.8774768114089966,
+      "mcc": 0.2441175286117105,
+      "f1": 0.18932038834951456,
+      "precision": 1.0,
+      "recall": 0.10455764075067024,
+      "roc_auc": 0.5856276984614059,
+      "pr_auc": 0.5957649206301145,
+      "brier": 0.27051848064489253,
+      "mean_probability": 0.39906523893478824
+    },
+    {
+      "step": 414,
+      "training_percent": 75,
+      "threshold": 0.917302668094635,
+      "mcc": 0.2412027349540941,
+      "f1": 0.19887730553327987,
+      "precision": 0.96875,
+      "recall": 0.11081322609472744,
+      "roc_auc": 0.5628691037608881,
+      "pr_auc": 0.5841900011843243,
+      "brier": 0.3157428097118953,
+      "mean_probability": 0.3266786788344767
+    },
+    {
+      "step": 551,
+      "training_percent": 100,
+      "threshold": 0.9575962424278259,
+      "mcc": 0.240868293772637,
+      "f1": 0.2016,
+      "precision": 0.9618320610687023,
+      "recall": 0.1126005361930295,
+      "roc_auc": 0.5602089995370221,
+      "pr_auc": 0.5808148205914598,
+      "brier": 0.3350768235132631,
+      "mean_probability": 0.4399879607002806
+    }
+  ],
+  "checkpoint": "results/crossfit_rank/devign/seed1234/pnu/update_276",
+  "reload_exact": true,
+  "usage": {
+    "seconds": 281.2110919752158,
+    "steps": 551,
+    "labeled_draws": 8816,
+    "unlabeled_draws": 17632,
+    "unlabeled_distinct": 17619,
+    "label_ignored_draws": 0,
+    "unpadded_tokens": 9714416,
+    "quarter_means": [
+      {
+        "quarter": 1,
+        "updates": 138,
+        "loss": 0.5324505479007527,
+        "gradient_norm": 9.813247965729754,
+        "negative_objective": 0.0,
+        "tokens": 17604.32608695652,
+        "padded_tokens": 24576.0,
+        "aux": 0.5169479619117751
+      },
+      {
+        "quarter": 2,
+        "updates": 138,
+        "loss": 0.40174016702002374,
+        "gradient_norm": 16.084678848584492,
+        "negative_objective": 0.0,
+        "tokens": 17623.043478260868,
+        "padded_tokens": 24576.0,
+        "aux": 0.3383704544031534
+      },
+      {
+        "quarter": 3,
+        "updates": 138,
+        "loss": 0.3101348721462747,
+        "gradient_norm": 15.790834739588309,
+        "negative_objective": 0.0,
+        "tokens": 17668.420289855072,
+        "padded_tokens": 24576.0,
+        "aux": 0.2245103882058807
+      },
+      {
+        "quarter": 4,
+        "updates": 137,
+        "loss": 0.24179475787129714,
+        "gradient_norm": 16.485154184981855,
+        "negative_objective": 0.0,
+        "tokens": 17626.255474452555,
+        "padded_tokens": 24576.0,
+        "aux": 0.16986726395731425
+      }
+    ],
+    "labeled_distinct": 1958,
+    "peak_mib": 11470.20068359375
+  },
+  "inference": {
+    "parameters": 124647170,
+    "latency_ms_per_function": 1.8099524277204182,
+    "benchmark_count": 128
+  }
+}

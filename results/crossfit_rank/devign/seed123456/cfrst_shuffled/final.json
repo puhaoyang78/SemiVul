@@ -1,0 +1,147 @@
+{
+  "dataset": "devign",
+  "arm": "cfrst_shuffled",
+  "selected": {
+    "step": 276,
+    "training_percent": 50,
+    "threshold": 0.9012274742126465,
+    "mcc": 0.21044785829043752,
+    "f1": 0.15321252059308071,
+    "precision": 0.9789473684210527,
+    "recall": 0.08310991957104558,
+    "roc_auc": 0.5502701153138021,
+    "pr_auc": 0.5594412433524355,
+    "brier": 0.2774585116144558,
+    "mean_probability": 0.387554365461049
+  },
+  "last": {
+    "step": 551,
+    "training_percent": 100,
+    "threshold": 0.9399133324623108,
+    "mcc": 0.20061581385615174,
+    "f1": 0.1672077922077922,
+    "precision": 0.911504424778761,
+    "recall": 0.09204647006255585,
+    "roc_auc": 0.5511997722794664,
+    "pr_auc": 0.5534694352648558,
+    "brier": 0.31896528979919275,
+    "mean_probability": 0.3566857380377647
+  },
+  "validation": [
+    {
+      "step": 138,
+      "training_percent": 25,
+      "threshold": 0.7969253659248352,
+      "mcc": 0.20195469599867064,
+      "f1": 0.14991762767710048,
+      "precision": 0.9578947368421052,
+      "recall": 0.08132260947274352,
+      "roc_auc": 0.5569957443715883,
+      "pr_auc": 0.5569460045525254,
+      "brier": 0.2490950106976059,
+      "mean_probability": 0.40964442823412567
+    },
+    {
+      "step": 276,
+      "training_percent": 50,
+      "threshold": 0.9012274742126465,
+      "mcc": 0.21044785829043752,
+      "f1": 0.15321252059308071,
+      "precision": 0.9789473684210527,
+      "recall": 0.08310991957104558,
+      "roc_auc": 0.5502701153138021,
+      "pr_auc": 0.5594412433524355,
+      "brier": 0.2774585116144558,
+      "mean_probability": 0.387554365461049
+    },
+    {
+      "step": 414,
+      "training_percent": 75,
+      "threshold": 0.9241418242454529,
+      "mcc": 0.19741059111489642,
+      "f1": 0.15119145439605589,
+      "precision": 0.9387755102040817,
+      "recall": 0.08221626452189455,
+      "roc_auc": 0.5517344175630134,
+      "pr_auc": 0.5510366562852469,
+      "brier": 0.3119843034819145,
+      "mean_probability": 0.31262897426649944
+    },
+    {
+      "step": 551,
+      "training_percent": 100,
+      "threshold": 0.9399133324623108,
+      "mcc": 0.20061581385615174,
+      "f1": 0.1672077922077922,
+      "precision": 0.911504424778761,
+      "recall": 0.09204647006255585,
+      "roc_auc": 0.5511997722794664,
+      "pr_auc": 0.5534694352648558,
+      "brier": 0.31896528979919275,
+      "mean_probability": 0.3566857380377647
+    }
+  ],
+  "checkpoint": "results/crossfit_rank/devign/seed123456/cfrst_shuffled/update_276",
+  "reload_exact": true,
+  "usage": {
+    "seconds": 212.89308278495446,
+    "steps": 551,
+    "labeled_draws": 8816,
+    "unlabeled_draws": 17632,
+    "unlabeled_distinct": 9695,
+    "label_ignored_draws": 0,
+    "unpadded_tokens": 9765648,
+    "quarter_means": [
+      {
+        "quarter": 1,
+        "updates": 138,
+        "loss": 0.9527611736802087,
+        "gradient_norm": 6.710385089335234,
+        "negative_objective": 0.0,
+        "tokens": 17588.485507246376,
+        "padded_tokens": 24576.0,
+        "aux": 0.722857844138491
+      },
+      {
+        "quarter": 2,
+        "updates": 138,
+        "loss": 0.8855346454226453,
+        "gradient_norm": 9.686880647272304,
+        "negative_objective": 0.0,
+        "tokens": 17834.891304347828,
+        "padded_tokens": 24576.0,
+        "aux": 0.7348626061626102
+      },
+      {
+        "quarter": 3,
+        "updates": 138,
+        "loss": 0.8142663845117541,
+        "gradient_norm": 11.854391609413037,
+        "negative_objective": 0.0,
+        "tokens": 17833.507246376812,
+        "padded_tokens": 24576.0,
+        "aux": 0.7420946666295978
+      },
+      {
+        "quarter": 4,
+        "updates": 137,
+        "loss": 0.6909445291453035,
+        "gradient_norm": 15.498041403554652,
+        "negative_objective": 0.0,
+        "tokens": 17636.481751824816,
+        "padded_tokens": 24576.0,
+        "aux": 0.6651624308450379
+      }
+    ],
+    "labeled_distinct": 1958,
+    "relations": 6053,
+    "relation_draws": 8816,
+    "trained_relations": 6053,
+    "peak_mib": 11470.20068359375
+  },
+  "inference": {
+    "parameters": 124647170,
+    "latency_ms_per_function": 1.8174577186679624,
+    "benchmark_count": 128
+  }
+}

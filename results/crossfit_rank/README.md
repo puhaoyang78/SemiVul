@@ -25,16 +25,30 @@ python -m scripts.summarize_crossfit_rank --partial
 
 <!-- rank tables -->
 
-已有 21/90 组测试成绩，含 9 个第一阶段模型。仅汇总已完成的种子，单种子不计算标准差。
+已有 63/90 组测试成绩，含 9 个第一阶段模型。仅汇总已完成的种子，单种子不计算标准差。
 
 | 数据集 | 方法 | 种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | reveal | Stage 1 Only | 3 | 0.2869 ± 0.0124 | 0.3638 ± 0.0121 | 0.2912 ± 0.0632 | 0.5333 ± 0.1307 | 0.7649 ± 0.0094 | 0.2995 ± 0.0053 |
+| reveal | PN Continuation | 3 | 0.2616 ± 0.0147 | 0.3358 ± 0.0040 | 0.3269 ± 0.0831 | 0.3965 ± 0.1501 | 0.7049 ± 0.0398 | 0.2739 ± 0.0148 |
+| reveal | Standard PNU | 3 | 0.2821 ± 0.0193 | 0.3638 ± 0.0187 | 0.3268 ± 0.0119 | 0.4132 ± 0.0504 | 0.7385 ± 0.0116 | 0.2717 ± 0.0175 |
+| reveal | Standard SSL | 3 | 0.2600 ± 0.0195 | 0.3341 ± 0.0385 | 0.3253 ± 0.0563 | 0.3819 ± 0.1373 | 0.7236 ± 0.0257 | 0.2752 ± 0.0207 |
+| reveal | Global PU-Rank | 3 | 0.2589 ± 0.0341 | 0.3316 ± 0.0483 | 0.3189 ± 0.0698 | 0.4035 ± 0.1700 | 0.7184 ± 0.0334 | 0.2621 ± 0.0238 |
+| reveal | Local PN-Rank | 3 | 0.2628 ± 0.0281 | 0.3236 ± 0.0361 | 0.3363 ± 0.1135 | 0.4264 ± 0.2622 | 0.7065 ± 0.0387 | 0.2650 ± 0.0188 |
+| reveal | Local PU-Rank | 3 | 0.2444 ± 0.0498 | 0.3143 ± 0.0707 | 0.3229 ± 0.0572 | 0.3528 ± 0.1632 | 0.7132 ± 0.0334 | 0.2663 ± 0.0399 |
 | reveal | CFLR | 3 | 0.2444 ± 0.0498 | 0.3143 ± 0.0707 | 0.3229 ± 0.0572 | 0.3528 ± 0.1632 | 0.7132 ± 0.0334 | 0.2663 ± 0.0399 |
 | reveal | CFRST | 3 | 0.2699 ± 0.0213 | 0.3522 ± 0.0211 | 0.2936 ± 0.0579 | 0.4750 ± 0.1162 | 0.7538 ± 0.0153 | 0.2918 ± 0.0063 |
+| reveal | CFRST-Shuffled | 3 | 0.2727 ± 0.0172 | 0.3484 ± 0.0076 | 0.2938 ± 0.0886 | 0.5049 ± 0.1615 | 0.7488 ± 0.0228 | 0.2962 ± 0.0031 |
 | devign | Stage 1 Only | 3 | 0.2199 ± 0.0497 | 0.1697 ± 0.0646 | 0.9765 ± 0.0067 | 0.0938 ± 0.0381 | 0.5796 ± 0.0059 | 0.5869 ± 0.0090 |
+| devign | PN Continuation | 3 | 0.2361 ± 0.0204 | 0.1953 ± 0.0074 | 0.9610 ± 0.0470 | 0.1087 ± 0.0040 | 0.5641 ± 0.0007 | 0.5785 ± 0.0040 |
+| devign | Standard PNU | 3 | 0.2460 ± 0.0226 | 0.2092 ± 0.0092 | 0.9612 ± 0.0482 | 0.1174 ± 0.0051 | 0.5588 ± 0.0075 | 0.5800 ± 0.0042 |
+| devign | Standard SSL | 3 | 0.2522 ± 0.0105 | 0.2154 ± 0.0075 | 0.9667 ± 0.0184 | 0.1212 ± 0.0046 | 0.5691 ± 0.0013 | 0.5846 ± 0.0055 |
+| devign | Global PU-Rank | 3 | 0.2284 ± 0.0126 | 0.2017 ± 0.0097 | 0.9246 ± 0.0228 | 0.1132 ± 0.0060 | 0.5646 ± 0.0066 | 0.5767 ± 0.0039 |
+| devign | Local PN-Rank | 3 | 0.2231 ± 0.0159 | 0.2224 ± 0.0014 | 0.8736 ± 0.0434 | 0.1275 ± 0.0019 | 0.5597 ± 0.0063 | 0.5747 ± 0.0010 |
+| devign | Local PU-Rank | 3 | 0.2024 ± 0.0438 | 0.2129 ± 0.0259 | 0.8486 ± 0.1406 | 0.1230 ± 0.0212 | 0.5650 ± 0.0025 | 0.5766 ± 0.0090 |
 | devign | CFLR | 3 | 0.2379 ± 0.0126 | 0.2050 ± 0.0117 | 0.9457 ± 0.0138 | 0.1150 ± 0.0072 | 0.5687 ± 0.0029 | 0.5822 ± 0.0029 |
 | devign | CFRST | 3 | 0.2290 ± 0.0258 | 0.1931 ± 0.0341 | 0.9445 ± 0.0071 | 0.1078 ± 0.0210 | 0.5714 ± 0.0205 | 0.5855 ± 0.0198 |
+| devign | CFRST-Shuffled | 3 | 0.2449 ± 0.0220 | 0.1999 ± 0.0229 | 0.9779 ± 0.0195 | 0.1114 ± 0.0140 | 0.5671 ± 0.0058 | 0.5815 ± 0.0025 |
 | diversevul | Stage 1 Only | 3 | 0.1864 ± 0.0090 | 0.2261 ± 0.0122 | 0.1544 ± 0.0251 | 0.4559 ± 0.1007 | 0.7410 ± 0.0085 | 0.1639 ± 0.0040 |
 
 ### 同种子配对差值
@@ -44,19 +58,84 @@ python -m scripts.summarize_crossfit_rank --partial
 | 数据集 | 方法 | 对照 | ΔMCC | ΔPR-AUC |
 |---|---|---|---:|---:|
 | reveal | CFLR | Stage 1 Only | -0.0425 (1/3) | -0.0332 (0/3) |
+| reveal | CFLR | PN Continuation | -0.0172 (1/3) | -0.0076 (1/3) |
+| reveal | CFLR | Standard PNU | -0.0377 (1/3) | -0.0055 (2/3) |
+| reveal | CFLR | Standard SSL | -0.0155 (1/3) | -0.0089 (1/3) |
+| reveal | CFLR | Global PU-Rank | -0.0144 (1/3) | +0.0042 (2/3) |
+| reveal | CFLR | Local PN-Rank | -0.0184 (1/3) | +0.0013 (1/3) |
+| reveal | CFLR | Local PU-Rank | +0.0000 (0/3) | +0.0000 (0/3) |
 | reveal | CFLR | CFRST | -0.0254 (1/3) | -0.0255 (1/3) |
+| reveal | CFLR | CFRST-Shuffled | -0.0282 (1/3) | -0.0299 (1/3) |
 | reveal | CFRST | Stage 1 Only | -0.0171 (0/3) | -0.0078 (0/3) |
+| reveal | CFRST | PN Continuation | +0.0083 (1/3) | +0.0179 (3/3) |
+| reveal | CFRST | Standard PNU | -0.0123 (1/3) | +0.0200 (3/3) |
+| reveal | CFRST | Standard SSL | +0.0099 (2/3) | +0.0166 (2/3) |
+| reveal | CFRST | Global PU-Rank | +0.0110 (2/3) | +0.0296 (3/3) |
+| reveal | CFRST | Local PN-Rank | +0.0071 (2/3) | +0.0268 (3/3) |
+| reveal | CFRST | Local PU-Rank | +0.0254 (2/3) | +0.0255 (2/3) |
 | reveal | CFRST | CFLR | +0.0254 (2/3) | +0.0255 (2/3) |
+| reveal | CFRST | CFRST-Shuffled | -0.0028 (1/3) | -0.0045 (1/3) |
 | devign | CFLR | Stage 1 Only | +0.0180 (1/3) | -0.0047 (1/3) |
+| devign | CFLR | PN Continuation | +0.0018 (1/3) | +0.0037 (3/3) |
+| devign | CFLR | Standard PNU | -0.0081 (1/3) | +0.0022 (2/3) |
+| devign | CFLR | Standard SSL | -0.0143 (0/3) | -0.0024 (0/3) |
+| devign | CFLR | Global PU-Rank | +0.0095 (3/3) | +0.0055 (3/3) |
+| devign | CFLR | Local PN-Rank | +0.0148 (3/3) | +0.0075 (3/3) |
+| devign | CFLR | Local PU-Rank | +0.0355 (3/3) | +0.0056 (2/3) |
 | devign | CFLR | CFRST | +0.0089 (2/3) | -0.0034 (2/3) |
+| devign | CFLR | CFRST-Shuffled | -0.0070 (1/3) | +0.0006 (2/3) |
 | devign | CFRST | Stage 1 Only | +0.0091 (1/3) | -0.0013 (1/3) |
+| devign | CFRST | PN Continuation | -0.0071 (1/3) | +0.0071 (1/3) |
+| devign | CFRST | Standard PNU | -0.0170 (0/3) | +0.0056 (1/3) |
+| devign | CFRST | Standard SSL | -0.0232 (0/3) | +0.0010 (1/3) |
+| devign | CFRST | Global PU-Rank | +0.0006 (2/3) | +0.0088 (1/3) |
+| devign | CFRST | Local PN-Rank | +0.0059 (2/3) | +0.0109 (2/3) |
+| devign | CFRST | Local PU-Rank | +0.0266 (1/3) | +0.0090 (1/3) |
 | devign | CFRST | CFLR | -0.0089 (1/3) | +0.0034 (1/3) |
+| devign | CFRST | CFRST-Shuffled | -0.0159 (0/3) | +0.0040 (1/3) |
 
 ### 对照判断
 
-- reveal CFLR 尚缺完整的三种子配对对照。
-- reveal CFRST 尚缺完整的三种子配对对照。
-- devign CFLR 尚缺完整的三种子配对对照。
-- devign CFRST 尚缺完整的三种子配对对照。
+- reveal CFLR 的mcc 均值未超过 PN Continuation、Standard PNU、Standard SSL、Global PU-Rank、Local PN-Rank、Local PU-Rank，pr_auc 均值未超过 PN Continuation、Standard PNU、Standard SSL、Local PU-Rank。
+- reveal CFRST 的mcc 均值未超过 Standard PNU、CFRST-Shuffled，pr_auc 均值未超过 CFRST-Shuffled。
+- devign CFLR 的mcc 均值未超过 Standard PNU、Standard SSL，pr_auc 均值未超过 Standard SSL。
+- devign CFRST 的mcc 均值未超过 PN Continuation、Standard PNU、Standard SSL、CFRST-Shuffled，pr_auc 均值超过全部指定对照。
 - diversevul CFLR 尚缺完整的三种子配对对照。
 - diversevul CFRST 尚缺完整的三种子配对对照。
+
+### 训练关系的事后诊断
+
+[逐种子分母与诊断指标](diagnostics.csv)。只读取已完成全部方法及选模的数据集。
+
+| 数据集 | 种子 | 方法 | 关系数 | 异类占比 | 异类排序准确率 | 教师准确率 | 纠正率 | 新增错误率 |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| reveal | 42 | Global PU-Rank | 118016 | 0.9034 | — | — | — | — |
+| reveal | 42 | Local PU-Rank | 23894 | 0.8892 | — | — | — | — |
+| reveal | 42 | CFLR | 23894 | 0.8892 | — | — | — | — |
+| reveal | 42 | CFRST | 2392 | 0.2981 | 0.5470 | 0.2440 | 0.5417 | 0.4368 |
+| reveal | 42 | CFRST-Shuffled | 2392 | 0.3018 | 0.4958 | 0.2659 | 0.5000 | 0.5156 |
+| reveal | 1234 | Global PU-Rank | 118016 | 0.9033 | — | — | — | — |
+| reveal | 1234 | Local PU-Rank | 23788 | 0.8904 | — | — | — | — |
+| reveal | 1234 | CFLR | 23788 | 0.8904 | — | — | — | — |
+| reveal | 1234 | CFRST | 2310 | 0.2784 | 0.5350 | 0.1617 | 0.5306 | 0.4423 |
+| reveal | 1234 | CFRST-Shuffled | 2310 | 0.2913 | 0.5215 | 0.1352 | 0.5103 | 0.4066 |
+| reveal | 123456 | Global PU-Rank | 118016 | 0.9034 | — | — | — | — |
+| reveal | 123456 | Local PU-Rank | 23238 | 0.8896 | — | — | — | — |
+| reveal | 123456 | CFLR | 23238 | 0.8896 | — | — | — | — |
+| reveal | 123456 | CFRST | 2323 | 0.2828 | 0.5068 | 0.2116 | 0.5116 | 0.5108 |
+| reveal | 123456 | CFRST-Shuffled | 2323 | 0.2768 | 0.4930 | 0.1913 | 0.4942 | 0.5122 |
+| devign | 42 | Global PU-Rank | 141056 | 0.5429 | — | — | — | — |
+| devign | 42 | Local PU-Rank | 28211 | 0.5203 | — | — | — | — |
+| devign | 42 | CFLR | 24261 | 0.5814 | — | — | — | — |
+| devign | 42 | CFRST | 6764 | 0.4664 | 0.5040 | 0.5021 | 0.5099 | 0.5019 |
+| devign | 42 | CFRST-Shuffled | 6764 | 0.4548 | 0.5120 | 0.5052 | 0.5283 | 0.5039 |
+| devign | 1234 | Global PU-Rank | 141056 | 0.5428 | — | — | — | — |
+| devign | 1234 | Local PU-Rank | 28311 | 0.5276 | — | — | — | — |
+| devign | 1234 | CFLR | 24831 | 0.5798 | — | — | — | — |
+| devign | 1234 | CFRST | 5493 | 0.4582 | 0.5066 | 0.5133 | 0.5037 | 0.4907 |
+| devign | 1234 | CFRST-Shuffled | 5493 | 0.4648 | 0.5029 | 0.4924 | 0.4877 | 0.4813 |
+| devign | 123456 | Global PU-Rank | 141056 | 0.5428 | — | — | — | — |
+| devign | 123456 | Local PU-Rank | 28132 | 0.5306 | — | — | — | — |
+| devign | 123456 | CFLR | 25347 | 0.5760 | — | — | — | — |
+| devign | 123456 | CFRST | 6053 | 0.4760 | 0.5134 | 0.5165 | 0.5097 | 0.4832 |
+| devign | 123456 | CFRST-Shuffled | 6053 | 0.4751 | 0.4854 | 0.4937 | 0.4973 | 0.5268 |
