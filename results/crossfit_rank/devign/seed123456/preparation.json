@@ -1,0 +1,131 @@
+{
+  "TA": {
+    "boundaries": [
+      0.045862967148423195,
+      0.05813196115195751,
+      0.10429486632347107,
+      0.48290155827999115
+    ],
+    "groups": [
+      {
+        "group": 0,
+        "positive": 77,
+        "negative": 115,
+        "unlabeled": 3612,
+        "prior": 0.4010416666666667,
+        "direction": "PU"
+      },
+      {
+        "group": 1,
+        "positive": 80,
+        "negative": 121,
+        "unlabeled": 3428,
+        "prior": 0.39800995024875624,
+        "direction": "PU"
+      },
+      {
+        "group": 2,
+        "positive": 93,
+        "negative": 101,
+        "unlabeled": 3492,
+        "prior": 0.4793814432989691,
+        "direction": "PU"
+      },
+      {
+        "group": 3,
+        "positive": 87,
+        "negative": 108,
+        "unlabeled": 3551,
+        "prior": 0.4461538461538462,
+        "direction": "PU"
+      },
+      {
+        "group": 4,
+        "positive": 110,
+        "negative": 86,
+        "unlabeled": 3536,
+        "prior": 0.5612244897959183,
+        "direction": "UN"
+      }
+    ]
+  },
+  "TB": {
+    "boundaries": [
+      0.1202322207391262,
+      0.24689651280641556,
+      0.3911733627319336,
+      0.6083032488822937
+    ],
+    "groups": [
+      {
+        "group": 0,
+        "positive": 71,
+        "negative": 124,
+        "unlabeled": 3568,
+        "prior": 0.3641025641025641,
+        "direction": "PU"
+      },
+      {
+        "group": 1,
+        "positive": 80,
+        "negative": 117,
+        "unlabeled": 3799,
+        "prior": 0.40609137055837563,
+        "direction": "PU"
+      },
+      {
+        "group": 2,
+        "positive": 89,
+        "negative": 107,
+        "unlabeled": 3066,
+        "prior": 0.45408163265306123,
+        "direction": "PU"
+      },
+      {
+        "group": 3,
+        "positive": 94,
+        "negative": 102,
+        "unlabeled": 3676,
+        "prior": 0.47959183673469385,
+        "direction": "PU"
+      },
+      {
+        "group": 4,
+        "positive": 114,
+        "negative": 82,
+        "unlabeled": 3510,
+        "prior": 0.5816326530612245,
+        "direction": "UN"
+      }
+    ]
+  },
+  "cfrst": {
+    "adjacent": 17594,
+    "teacher_ties": 5021,
+    "missing_centers": 0,
+    "relative_ties": 0,
+    "candidates": 12573,
+    "conflicts": 3005,
+    "relations": 6053,
+    "distinct_u": 9641,
+    "candidate_coverage": 0.7146186199840855,
+    "agreement": 0.4814284578064106,
+    "conflict_rate": 0.4964480422930778
+  },
+  "cfrst_shuffled": {
+    "adjacent": 17594,
+    "teacher_ties": 5021,
+    "missing_centers": 0,
+    "relative_ties": 0,
+    "candidates": 12573,
+    "conflicts": 3222,
+    "relations": 6362,
+    "distinct_u": 10030,
+    "candidate_coverage": 0.7146186199840855,
+    "agreement": 0.5060049312017816,
+    "conflict_rate": 0.5064445143036781
+  },
+  "seconds": 81.3834546240978,
+  "peak_mib": 2247.61474609375,
+  "checkpoint": "results/cfkd/devign/seed123456/initial_students/before_ssl/update_551"
+}

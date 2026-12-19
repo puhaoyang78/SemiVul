@@ -1,0 +1,131 @@
+{
+  "TA": {
+    "boundaries": [
+      0.0009622418147046119,
+      0.0010242374846711755,
+      0.0011073726927861571,
+      0.001274365116842091
+    ],
+    "groups": [
+      {
+        "group": 0,
+        "positive": 8,
+        "negative": 163,
+        "unlabeled": 2810,
+        "prior": 0.04678362573099415,
+        "direction": "PU"
+      },
+      {
+        "group": 1,
+        "positive": 10,
+        "negative": 159,
+        "unlabeled": 3234,
+        "prior": 0.05917159763313609,
+        "direction": "PU"
+      },
+      {
+        "group": 2,
+        "positive": 17,
+        "negative": 136,
+        "unlabeled": 3011,
+        "prior": 0.1111111111111111,
+        "direction": "PU"
+      },
+      {
+        "group": 3,
+        "positive": 15,
+        "negative": 142,
+        "unlabeled": 2903,
+        "prior": 0.09554140127388536,
+        "direction": "PU"
+      },
+      {
+        "group": 4,
+        "positive": 29,
+        "negative": 140,
+        "unlabeled": 2788,
+        "prior": 0.17159763313609466,
+        "direction": "PU"
+      }
+    ]
+  },
+  "TB": {
+    "boundaries": [
+      0.0009326644358225167,
+      0.001040350180119276,
+      0.0011604548781178892,
+      0.0014895625645294785
+    ],
+    "groups": [
+      {
+        "group": 0,
+        "positive": 21,
+        "negative": 149,
+        "unlabeled": 2946,
+        "prior": 0.12352941176470589,
+        "direction": "PU"
+      },
+      {
+        "group": 1,
+        "positive": 18,
+        "negative": 152,
+        "unlabeled": 3328,
+        "prior": 0.10588235294117647,
+        "direction": "PU"
+      },
+      {
+        "group": 2,
+        "positive": 10,
+        "negative": 138,
+        "unlabeled": 2581,
+        "prior": 0.06756756756756757,
+        "direction": "PU"
+      },
+      {
+        "group": 3,
+        "positive": 6,
+        "negative": 162,
+        "unlabeled": 2762,
+        "prior": 0.03571428571428571,
+        "direction": "PU"
+      },
+      {
+        "group": 4,
+        "positive": 24,
+        "negative": 139,
+        "unlabeled": 3129,
+        "prior": 0.147239263803681,
+        "direction": "PU"
+      }
+    ]
+  },
+  "cfrst": {
+    "adjacent": 14721,
+    "teacher_ties": 10479,
+    "missing_centers": 0,
+    "relative_ties": 0,
+    "candidates": 4242,
+    "conflicts": 1081,
+    "relations": 2310,
+    "distinct_u": 4170,
+    "candidate_coverage": 0.28815977175463625,
+    "agreement": 0.5445544554455446,
+    "conflict_rate": 0.467965367965368
+  },
+  "cfrst_shuffled": {
+    "adjacent": 14721,
+    "teacher_ties": 10479,
+    "missing_centers": 0,
+    "relative_ties": 1,
+    "candidates": 4241,
+    "conflicts": 1448,
+    "relations": 2834,
+    "distinct_u": 5048,
+    "candidate_coverage": 0.2880918415868487,
+    "agreement": 0.6682386229662816,
+    "conflict_rate": 0.510938602681722
+  },
+  "seconds": 51.257305059116334,
+  "peak_mib": 2249.73388671875,
+  "checkpoint": "results/cfkd/reveal/seed1234/initial_students/before_ssl/update_461"
+}
