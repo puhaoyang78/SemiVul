@@ -6,6 +6,7 @@ import math
 from shutil import copyfile
 from collections import Counter
 from pathlib import Path
+from time import perf_counter
 from random import Random
 
 import numpy as np
@@ -297,6 +298,9 @@ def run(args):
             teacher_path = archive or (out / 'teacher')
             need_bce = any(arm in ('supervised', 'standard') for arm in args.arm)
             if need_bce and not (out / 'teacher.json').is_file():
+                begin = perf_counter()
+                if device.type == 'cuda':
+                    torch.cuda.reset_peak_memory_stats(device)
                 teacher_cfg = {**settings, 'steps': teacher_steps, 'warmup_steps': round(teacher_steps / 10)}
                 if archive and not archive.is_dir():
                     raise FileNotFoundError(archive)
@@ -313,6 +317,9 @@ def run(args):
                     model = trained(teacher_path, CODEBERT, tokenizer, inputs, initial, teacher_cfg, device)
                     score(model, tokenizer, inputs, rows, splits, settings, device, out, 'teacher')
                     del model
+                if not archive:
+                    write_json(out / 'teacher_usage.json', dict(seconds=perf_counter()-begin,
+                               peak_mib=torch.cuda.max_memory_allocated(device)/2**20 if device.type=='cuda' else None))
             unlabeled = sorted(set(train_ids) - initial.keys())
             for name in args.arm:
                 if completed(out, name):
@@ -321,6 +328,9 @@ def run(args):
                     anchors = {i: y for i, y in initial.items() if y == 1}
                     pilot(out, source, tokenizer, inputs, anchors, train_ids, settings, device, rows, splits)
                     continue
+                begin = perf_counter()
+                if device.type == 'cuda':
+                    torch.cuda.reset_peak_memory_stats(device)
                 cls = SSVDModel if name == 'ssvd' else AutoModelForSequenceClassification
                 start = teacher_path
                 if name == 'ssvd':
@@ -347,6 +357,11 @@ def run(args):
                     model = load_model(stage, device, cls)
                 score(model, tokenizer, inputs, rows, splits, settings, device, out, name)
                 del model
+                if name in ('supervised', 'standard') and (out/'teacher_usage.json').is_file():
+                    shared = json.loads((out/'teacher_usage.json').read_text())
+                    peak = torch.cuda.max_memory_allocated(device)/2**20 if device.type=='cuda' else None
+                    write_json(out/f'{name}_usage.json', dict(seconds=shared['seconds']+perf_counter()-begin,
+                               peak_mib=max(peak,shared['peak_mib']) if peak is not None else None))
         if (args.full or args.full_only) and not (seed_dir / 'full.json').is_file():
             full_cfg = {**cfg, 'steps': math.ceil(len(train_ids) / batch)}
             full_cfg['warmup_steps'] = round(full_cfg['steps'] / 10)

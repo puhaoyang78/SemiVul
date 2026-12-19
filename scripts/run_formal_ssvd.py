@@ -1,7 +1,5 @@
 """LineVul-SSVD on SemiVul splits. The release supplies both train loops, sampler, losses and stoppers."""
 import argparse
-import fcntl
-import os
 import json
 import sys
 from importlib.metadata import version
@@ -15,7 +13,7 @@ import yaml
 from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader, Dataset
 
-from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, finish, read_data, timed, tokenize_fixed
+from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, SEEDS, finish, run_budgets, timed
 from scripts.run_icvul import write_csv, write_json
 
 REPO = Path('baselines/SSVD').resolve()
@@ -114,14 +112,14 @@ def fit(module, cfg, loader, valid, path, history, *, pseudo=None, targets=None,
     return saves
 
 
-def run(teacher, student, dataset, rate, rows, parts, labels, tokens):
-    out = ROOT/dataset/'seed42'/f'label{rate}'/'ssvd'
+def run(teacher, student, dataset, rate, rows, parts, labels, tokens, seed):
+    out = ROOT/dataset/f'seed{seed}'/f'label{rate}'/'ssvd'
     out.mkdir(parents=True, exist_ok=True)
     if (out/'usage.json').exists():
         return
     cfg = yaml.safe_load((LINE/'config.yaml').read_text())
     params, sample = cfg['train'], cfg['sampling']
-    params.update(random_seed=42, transformers_model_name=str(CODEBERT))
+    params.update(random_seed=seed, transformers_model_name=str(CODEBERT))
     cfg['data'].update(label_rate=rate/100, ckpt_path=str(out), slice=dataset)
     cfg.update(positive_labels=sum(labels.values()), negative_labels=len(labels)-sum(labels.values()),
                teacher_loss='CE', versions={k:version(k) for k in ('torch','transformers','scikit-learn')})
@@ -141,14 +139,15 @@ def run(teacher, student, dataset, rate, rows, parts, labels, tokens):
     if (out/'teacher.json').exists():
         history.append(json.loads((out/'teacher.json').read_text()))
     else:
-        teacher.set_random_seed(42)
+        teacher.set_random_seed(seed)
         loader = DataLoader(train, batch_size=params['batch_size'], shuffle=True, pin_memory=True)
         if not fit(teacher, cfg, loader, valid, best, history):
             write_json(out/'usage.json', dict(status='no_teacher_checkpoint', stages=history, checkpoint=None,
+                                             peak_mib=torch.cuda.max_memory_allocated()/2**20,
                                              updates=history[0]['updates'], seconds=history[0]['seconds']))
             return
         write_json(out/'teacher.json', history[-1])
-    student.set_random_seed(42)
+    student.set_random_seed(seed)
     loader = DataLoader(train, batch_size=params['label_batch_size'], shuffle=True, pin_memory=True)
     model = student.BaseModel(str(CODEBERT), num_classes=2, output_hidden_states=True, emb_dim=params['emb_dim']).cuda()
     model.device = torch.device('cuda')
@@ -206,21 +205,10 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset', choices=DATASETS)
     parser.add_argument('--percent', type=int, nargs='+', choices=RATES, default=RATES)
+    parser.add_argument('--seed', type=int, nargs='+', choices=SEEDS, default=SEEDS)
     args = parser.parse_args()
     if torch.cuda.device_count()!=1:
         raise RuntimeError('Select exactly one GPU with CUDA_VISIBLE_DEVICES')
     with TemporaryDirectory(prefix='ssvd-') as folder:
         teacher, student = release(Path(folder))
-        rows, parts, budgets = read_data(args.dataset)
-        tokens = tokenize_fixed(rows, normalize=False)
-        for rate in args.percent:
-            # One GPU may start the last budget while another is finishing the smaller ones.
-            # Serialize each output directory and recheck completion inside the lock.
-            out = ROOT/args.dataset/'seed42'/f'label{rate}'/'ssvd'
-            out.mkdir(parents=True, exist_ok=True)
-            fd = os.open(out, os.O_RDONLY)
-            try:
-                fcntl.flock(fd, fcntl.LOCK_EX)
-                run(teacher, student, args.dataset, rate, rows, parts, budgets[rate], tokens)
-            finally:
-                os.close(fd)
+        run_budgets(args, 'ssvd', run, teacher, student)

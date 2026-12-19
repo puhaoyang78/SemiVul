@@ -14,13 +14,13 @@ import numpy as np
 import torch
 from torch.utils.data import TensorDataset
 
-from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, finish, read_data, timed, tokenize_fixed
+from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, SEEDS, finish, run_budgets, timed
 from scripts.reproduce_pilot_reveal import prepare_source
 from scripts.run_icvul import write_csv, write_json
 
 
-def initialize(official, mixed=False):
-    official.set_seed(42)
+def initialize(official, seed, mixed=False):
+    official.set_seed(seed)
     config = official.RobertaConfig.from_pretrained(CODEBERT, num_labels=1)
     encoder = official.RobertaForSequenceClassification.from_pretrained(CODEBERT, config=config)
     # Recompute activations on backward so 512-token FP32 batches fit on a shared 24 GiB GPU.
@@ -36,8 +36,8 @@ def scores(model, tokens, ids):
                            for i in range(0, len(ids), 64)])
 
 
-def run(official, dataset, rate, rows, parts, labels, tokens):
-    out = ROOT/dataset/'seed42'/f'label{rate}'/'pilot'
+def run(official, dataset, rate, rows, parts, labels, tokens, seed):
+    out = ROOT/dataset/f'seed{seed}'/f'label{rate}'/'pilot'
     out.mkdir(parents=True, exist_ok=True)
     if (out/'usage.json').exists():
         return
@@ -48,7 +48,7 @@ def run(official, dataset, rate, rows, parts, labels, tokens):
     # The release uses ratio*P_num in both cutoffs, and P_num+N_num for the pool size.
     ratio = rate/100
     p_num = len(anchors)/ratio
-    config = dict(dataset=dataset, percent=rate, seed=42, positive_labels=len(anchors), negative_labels=0,
+    config = dict(dataset=dataset, percent=rate, seed=seed, positive_labels=len(anchors), negative_labels=0,
                   training_rows=len(train), model=str(CODEBERT), block_size=512, epoch=5, train_batch_size=32,
                   eval_batch_size=64, learning_rate=2e-5, adam_epsilon=1e-8, weight_decay=0., max_grad_norm=1.,
                   warmup_fraction=.1, label_ratio=ratio, P_num=p_num, N_num=len(train)-p_num,
@@ -79,7 +79,7 @@ def run(official, dataset, rate, rows, parts, labels, tokens):
         folder.mkdir(exist_ok=True)
         args.output_dir = str(folder)
         begin = perf_counter()
-        model = initialize(official, name=='mixed')
+        model = initialize(official, seed, name=='mixed')
         official.train(args, examples(assigned), model, None)
         if not checkpoint.is_file():
             raise RuntimeError(f'No validation checkpoint for {name}')
@@ -88,7 +88,7 @@ def run(official, dataset, rate, rows, parts, labels, tokens):
         return checkpoint
 
     def load(checkpoint):
-        model = initialize(official, checkpoint.parent.parent.name=='mixed')
+        model = initialize(official, seed, checkpoint.parent.parent.name=='mixed')
         model.load_state_dict(torch.load(checkpoint, map_location='cpu', weights_only=True))
         return model.cuda()
 
@@ -142,6 +142,7 @@ if __name__=='__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('dataset', choices=DATASETS)
     parser.add_argument('--percent', type=int, nargs='+', choices=RATES, default=RATES)
+    parser.add_argument('--seed', type=int, nargs='+', choices=SEEDS, default=SEEDS)
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO)
     if torch.cuda.device_count()!=1:
@@ -150,7 +151,4 @@ if __name__=='__main__':
         prepare_source(Path(folder), formal=True)
         sys.path.insert(0, folder)
         import run as official
-        rows, parts, labels = read_data(args.dataset)
-        tokens = tokenize_fixed(rows, normalize=True)
-        for rate in args.percent:
-            run(official, args.dataset, rate, rows, parts, labels[rate], tokens)
+        run_budgets(args, 'pilot', run, official)

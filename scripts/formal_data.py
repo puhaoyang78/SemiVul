@@ -1,4 +1,5 @@
 """Shared frozen split, nested budgets and validation-only reporting for the formal baselines."""
+from fcntl import LOCK_EX, flock
 from pathlib import Path
 from time import perf_counter
 
@@ -6,7 +7,8 @@ import numpy as np
 import torch
 from transformers import AutoTokenizer
 
-from scripts.run_factorial import dataset_rows
+from scripts.run_factorial import SEEDS, dataset_rows
+from scripts.run_baseline_benchmarks import load_initial
 from scripts.run_icvul import CODEBERT, read_csv, write_csv, write_json
 from src.evaluation import evaluate_valid_test
 
@@ -24,7 +26,7 @@ def labeled(path):
     return result
 
 
-def read_data(dataset):
+def read_data(dataset, seed):
     rows, parts = dataset_rows(dataset)
     root = ARCHIVE/dataset
     expected = [(rows[i].source_row, s) for s, ids in parts.items() for i in ids]
@@ -34,12 +36,35 @@ def read_data(dataset):
     budgets = {}
     previous = {}
     for rate in RATES:
-        labels = labeled(root/'seed42'/f'label{rate}')
-        current = {position[i]:y for i,y in labels.items()}
+        folder = root/f'seed{seed}'/f'label{rate}'
+        expected_labels, _ = load_initial(dataset, seed, rows, parts['train'], rate)
+        if rate == 5 and not (folder/'labeled.csv').is_file():
+            current = expected_labels
+        else:
+            current = {position[i]:y for i,y in labeled(folder).items()}
+            if current != expected_labels:
+                raise ValueError(f'Archived split disagrees with seed {seed} in {folder}')
         if not previous.items() < current.items() or any(rows[i].label != y for i,y in current.items()):
             raise ValueError('Mismatched nested labels')
         budgets[rate] = previous = current
     return rows, parts, budgets
+
+
+def run_budgets(args, arm, runner, *modules):
+    tokens = None
+    for seed in args.seed:
+        rows, parts, budgets = read_data(args.dataset, seed)
+        for rate in args.percent:
+            out = ROOT/args.dataset/f'seed{seed}'/f'label{rate}'/arm
+            out.mkdir(parents=True, exist_ok=True)
+            with (out/'run.lock').open('a') as lock:
+                flock(lock, LOCK_EX)
+                if (out/'usage.json').is_file():
+                    continue
+                if tokens is None:
+                    tokens = tokenize_fixed(rows, normalize=arm=='pilot')
+                torch.cuda.reset_peak_memory_stats()
+                runner(*modules, args.dataset, rate, rows, parts, budgets[rate], tokens, seed)
 
 
 def tokenize_fixed(rows, normalize):
@@ -65,7 +90,7 @@ def finish(out, rows, parts, valid, test, checkpoint, usage):
                for s, prob in [('valid',valid), ('test',test)]
                for i,p in zip(parts[s], prob, strict=True)))
     write_json(out/'final.json', result)
-    write_json(out/'usage.json', dict(usage, checkpoint=str(checkpoint)))
+    write_json(out/'usage.json', dict(usage, checkpoint=str(checkpoint), peak_mib=torch.cuda.max_memory_allocated()/2**20))
     print(out, result['test'], flush=True)
 
 

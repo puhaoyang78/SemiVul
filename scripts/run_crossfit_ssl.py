@@ -181,7 +181,7 @@ def compact_history(history):
     return rows
 
 
-def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
+def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after, *, continuation=None, usage=None):
     directory = output / arm
     directory.mkdir(exist_ok=True)
     decision = directory / 'final.json'
@@ -214,7 +214,7 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
     model = load_model(cfg['model'], data.device)
     if is_distill:
         model.classifier.load_state_dict(head.state_dict())
-    if is_distill or is_correction:
+    if is_distill or is_correction or continuation:
         model.classifier.requires_grad_(False)
     parameters = [p for p in model.parameters() if p.requires_grad]
     optimizer, scheduler = adamw_schedule(parameters, cfg)
@@ -243,7 +243,10 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
         step = s + 1
         model.train()
         optimizer.zero_grad(set_to_none=True)
-        if is_correction:
+        if continuation:
+            loss, info, tokens, padded_tokens = continuation(
+                model, data, arm, np.r_[labeled[s], unlabeled[s]], targets, s)
+        elif is_correction:
             loss, info, tokens, padded_tokens = semi_supervised_distill_step(
                 model, data, cfg, targets, labeled_only[s] if labeled_distillation else None,
                 unlabeled[s] if uses_u else None)
@@ -267,7 +270,7 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
                 if arm in ('B9', 'B13'):
                     u_targets = u_targets[shuffled_indices(len(u_targets), cfg['pairing_seed_start'] + s)]
                 q_u = torch.from_numpy(u_targets).to(data.device)
-        if not is_correction:
+        if not is_correction and not continuation:
             batch = pad_inputs(data.tokenizer, data.inputs, batch_ids).to(data.device)
             with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
                 cls, logits, representation, h = forward(model, batch, cfg['micro_batch'])
@@ -326,6 +329,8 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after):
                   label_ignored_draws=cfg['steps']*32 if labeled_distillation else 0,
                   unpadded_tokens=int(sum(r['tokens'] for r in history)), quarter_means=compact_history(history)),
                   inference=inference)
+    if continuation:
+        result['usage'].update(usage, peak_mib=torch.cuda.max_memory_allocated(data.device)/2**20)
     write_json(decision, result)
     path.unlink(missing_ok=True)
     return result

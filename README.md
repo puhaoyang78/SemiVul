@@ -1,12 +1,18 @@
 # SemiVul
 
+[10% 标记的 CFLR、CFRST 与同起点对照](results/crossfit_rank/README.md) · [原始 CodeBERT 正式多种子基线](results/formal/README.md)
+
 SemiVul 用 CodeBERT 研究低标注漏洞检测。实验协议、结果表和图见 [实验结果](results/README.md)。
 
 CFKD（Cross-Fitted Knowledge Distillation）通过交叉拟合教师和固定学生的未标记自蒸馏训练单模型。正式入口、三种子消融协议和运行命令见 [CFKD 实验报告](results/cfkd/README.md)。
 
+## 论文实验队列
+
+在项目 Python 环境中运行 `python -u -m scripts.run_paper_queue`。队列先在 GPU0、GPU1 上分别训练 CFLR、CFRST，再运行 ReVeal 和 Devign 的对照及正式基线。DiverseVul 阶段只用 GPU0。加 `--publish` 会在每阶段结束后提交指定结果表和小型 JSON，并推送到 origin/main。重新执行会检查已完成的任务，训练日志在 `results/crossfit_rank/gpu{0,1}.log`。新方法从最近一次保存的优化器状态恢复。PILOT 复用已完成的训练阶段，SSVD 复用已完成的教师，两者中断的迭代部分从该阶段起点重新执行。正式环境依赖见[基线说明](results/formal/README.md)。
+
 ## 半监督基线复现
 
-当前优先核对并运行 PILOT、SSVD 的原论文协议。此前采用统一 CodeBERT 设置的短程实验留作历史记录。 [原论文协议、运行情况和结果](results/README.md#原论文协议复现) · [官方源码版本](baselines/README.md)
+PILOT 和 SSVD 使用已核对的完整训练协议。此前采用统一 CodeBERT 设置的短程实验留作历史记录。 [原论文协议、运行情况和结果](results/README.md#原论文协议复现) · [官方源码版本](baselines/README.md)
 
 ## 未标记数据分布与弱标签
 

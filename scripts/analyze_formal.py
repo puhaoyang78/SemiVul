@@ -3,22 +3,21 @@ import argparse
 import json
 from math import ceil
 from pathlib import Path
+from statistics import mean, stdev
 
 import numpy as np
 
 from scripts.analyze_factorial import reveal_unique_test
 from scripts.analyze_pnu import evaluate_saved
-from scripts.formal_data import ARCHIVE, CODEBERT, DATASETS, RATES, ROOT, read_data
+from scripts.formal_data import ARCHIVE, CODEBERT, DATASETS, RATES, ROOT, SEEDS, read_data
 from scripts.run_icvul import read_csv, write_csv
 from src.evaluation import CLASSIFICATION_METRICS, budgeted_ranking, evaluate
 from src.events import DIVERSE_SPLIT
 from src.selection import confidence_selection
 
-NAMES = {'supervised':'Supervised', 'standard':'Standard SSL', 'pilot':'PILOT', 'ssvd':'SSVD'}
+NAMES = {'full':'Full Supervised', 'supervised':'Supervised', 'standard':'Standard SSL', 'pilot':'PILOT', 'ssvd':'SSVD'}
 TITLES = {'devign':'Devign','reveal':'ReVeal','diversevul':'DiverseVul'}
 KEYS = (*CLASSIFICATION_METRICS, 'recall_fpr_1pct', 'hits_100')
-TITLE = '## 正式基线对比，原始 CodeBERT，种子 42'
-END = '<!-- end formal baselines -->'
 
 
 def read(path):
@@ -30,12 +29,18 @@ def check(condition, path):
         raise ValueError(f'Protocol or artifact mismatch in {path}')
 
 
-def archived(dataset, rate, rows, parts, labels):
-    root = ARCHIVE/dataset/'seed42'/f'label{rate}'
+def archived(dataset, rate, rows, parts, labels, seed):
+    root = ARCHIVE/dataset/f'seed{seed}'/f'label{rate}'
+    if not all((root/f'{arm}.json').exists() for arm in ('supervised','standard')):
+        for arm in ('supervised','standard'):
+            yield arm, root, None, dict(status='pending')
+        return
+    check({int(a['source_row']): int(a['label']) for a in read_csv(root/'labeled.csv')}
+          == {rows[i].source_row:y for i,y in labels.items()}, root)
     cfg = read(root/'config.json')
     batch = 32 if dataset=='diversevul' else 16
     steps = max(2443 if dataset=='diversevul' else 359, ceil(len(labels)/batch))
-    settings = dict(model=str(CODEBERT), dataset=dataset, seed=42, binary_bce=True, max_length=512,
+    settings = dict(model=str(CODEBERT), dataset=dataset, seed=seed, binary_bce=True, max_length=512,
                     learning_rate=2e-5, weight_decay=.01, batch_size=batch)
     for k,v in dict(settings, percent=rate, teacher_steps=steps, rounds=3, steps=256, confidence=.70,
                     panel_size=2048, visible_pn={'0':len(labels)-sum(labels.values()),'1':sum(labels.values())}).items():
@@ -58,14 +63,19 @@ def archived(dataset, rate, rows, parts, labels):
         begin = root/'labeled.csv'
     check((teacher/'model.safetensors').is_file(),teacher)
     shared = (teacher/'model.safetensors').stat().st_mtime - begin.stat().st_mtime
-    check(shared>0, teacher)
+    # Review continuation rewrites labeled.csv even when the teacher is reused.
+    # In that case its timestamp cannot measure the original training interval.
+    if shared <= 0:
+        check(rate==10 and dataset=='diversevul' and
+              all(source[k]==v for k,v in read(teacher.parent/'training_config.json').items()),teacher)
+        shared = None
     pool = sorted(set(parts['train'])-labels.keys())
     counts = [0,0]
     distinct = set()
     for r in (1,2,3):
         path = root/f'standard_round{r:02d}.csv'
         records = read_csv(path)
-        panel = sorted(np.random.default_rng(42+r).choice(pool,2048,replace=False))
+        panel = sorted(np.random.default_rng(seed+r).choice(pool,2048,replace=False))
         check([int(a['source_row']) for a in records]==[rows[i].source_row for i in panel],path)
         prob = np.array([float(a['probability']) for a in records])
         pred, _, chosen = confidence_selection(prob,.70,512)
@@ -82,17 +92,20 @@ def archived(dataset, rate, rows, parts, labels):
             check(read(root/'standard_checkpoint.json')['path']==str(checkpoint.parent),checkpoint)
         elapsed = checkpoint.stat().st_mtime - (root/f'{previous}.json').stat().st_mtime
         check(elapsed>0, checkpoint)
-        yield arm,root,arm,dict(status='archived',updates=steps+768,rounds=3,epochs=None,teacher_updates=steps,
+        resource = root/f'{arm}_usage.json'
+        measured = read(resource) if resource.is_file() else {}
+        yield arm,root,arm,dict(status='complete',peak_mib=measured.get('peak_mib'),updates=steps+768,rounds=3,epochs=None,teacher_updates=steps,
                               pseudo_positive=counts[1] if arm=='standard' else 0,
                               pseudo_negative=counts[0] if arm=='standard' else 0,
                               pseudo_unique=len(distinct) if arm=='standard' else 0,
-                              seconds=round(elapsed+shared,1), time_source='mtime_estimate',
-                              teacher_seconds=round(shared,1), checkpoint=str(checkpoint), teacher=str(teacher))
+                              seconds=measured.get('seconds',round(elapsed+shared,1) if shared else None),
+                              time_source='stage_timer' if measured else 'mtime_estimate' if shared else 'teacher_time_unavailable',
+                              continuation_seconds=round(elapsed,1), teacher_seconds=round(shared,1) if shared else None, checkpoint=str(checkpoint), teacher=str(teacher))
 
 
-def official(dataset, rate, rows, labels, train):
+def official(dataset, rate, rows, labels, train, seed):
     for arm in ('pilot','ssvd'):
-        root = ROOT/dataset/'seed42'/f'label{rate}'/arm
+        root = ROOT/dataset/f'seed{seed}'/f'label{rate}'/arm
         if not (root/'usage.json').exists():
             yield arm,root,None,dict(status='pending')
             continue
@@ -103,9 +116,9 @@ def official(dataset, rate, rows, labels, train):
         history = stats['stages']
         check(sum(s['updates'] for s in history)==stats['updates'], root)
         rounds = [s for s in history if s['stage'].startswith('round' if small else 'select')]
-        details = {}
+        details = dict(peak_mib=stats.get('peak_mib'))
         if small:
-            check(cfg['epoch']==5 and cfg['block_size']==512 and cfg['model']==str(CODEBERT) and cfg['seed']==42, root)
+            check(cfg['dataset']==dataset and cfg['percent']==rate and cfg['epoch']==5 and cfg['block_size']==512 and cfg['model']==str(CODEBERT) and cfg['seed']==seed, root)
             check([s['stage'] for s in history if s.get('epochs')==5]==['initial','retrain','mixed'],root)
             check({int(r['source_row']) for r in read_csv(root/'anchors.csv')}=={rows[i].source_row for i,y in labels.items() if y},root)
             mixed = read_csv(root/'mixed_labels.csv')
@@ -120,13 +133,14 @@ def official(dataset, rate, rows, labels, train):
             check(details['pseudo_unique']==stats['pseudo_positive']+stats['pseudo_negative']-stats['overlap'],root)
             status='complete'
         else:
-            check(cfg['train']['random_seed']==42 and cfg['train']['transformers_model_name']==str(CODEBERT)
+            check(cfg['data']['slice']==dataset and cfg['data']['label_rate']==rate/100 and cfg['train']['random_seed']==seed and cfg['train']['transformers_model_name']==str(CODEBERT)
                   and cfg['data']['max_seq_len']==512 and cfg['sampling']==dict(sampling_scheme='IG_class',
                     mc_dropout_iters=20,sampling_rate=.25,eval_pool_size=8000),root)
             if not stats['checkpoint']:
+                check(stats['status']=='no_teacher_checkpoint' and len(history)==1 and history[0]['saves']==0,root)
                 yield arm,root,None,dict(status=stats['status'],updates=stats['updates'],seconds=stats['seconds'],
                                         epochs=history[0]['epochs'],rounds=0,config=str(root/'config.json'),
-                                        pseudo_positive=0,pseudo_negative=0,student_updates=0)
+                                        pseudo_positive=0,pseudo_negative=0,student_updates=0,**details)
                 continue
             status=stats['status'] if stats['promoted'] else 'teacher_only/'+stats['status']
             pool = {rows[i].source_row for i in train if i not in labels}
@@ -142,6 +156,8 @@ def official(dataset, rate, rows, labels, train):
                 selected.update(current)
                 check(len(selected)==s['distinct'],root)
             students = [s for s in history if s['stage'].startswith('student')]
+            if not students:
+                status = 'teacher_only/no_student_updates/'+stats['status']
             check(history[0]['updates']==ceil(len(labels)/26)*history[0]['epochs'],root)
             check(all(s['updates']==s['epochs'] for s in students),root)
             check(stats['promoted']==any(s['saves'] for s in students),root)
@@ -159,74 +175,109 @@ def official(dataset, rate, rows, labels, train):
             checkpoint=stats['checkpoint'],**details)
 
 
-def collect(dataset):
-    rows, parts, budgets = read_data(dataset)
+def full_reference(dataset, seed, parts):
+    root = ARCHIVE/dataset/f'seed{seed}'
+    if not (root/'full.json').is_file():
+        yield 'full',root,None,dict(status='pending')
+        return
+    cfg = read(root/'full_config.json')
+    batch = 32 if dataset=='diversevul' else 16
+    steps = ceil(len(parts['train'])/batch)
+    settings = dict(dataset=dataset, seed=seed, model=str(CODEBERT), max_length=512, binary_bce=True,
+                    batch_size=batch, steps=steps, warmup_steps=round(steps/10), learning_rate=2e-5, weight_decay=.01)
+    weight = root/'full/model.safetensors'
+    check(weight.is_file() and all(cfg[k]==v for k,v in settings.items()),root)
+    elapsed = weight.stat().st_mtime-(root/'full_config.json').stat().st_mtime
+    check(elapsed>0,root)
+    yield 'full',root,'full',dict(status='complete',updates=steps,seconds=round(elapsed,1),
+                                time_source='mtime_estimate',checkpoint=str(weight))
+
+
+def collect(dataset, seed):
+    rows, parts, budgets = read_data(dataset, seed)
     splits = {s:{rows[i].source_row for i in parts[s]} for s in ('valid','test')}
     y = {rows[i].source_row:rows[i].label for s in splits for i in parts[s]}
     views = {'test':splits['test']}
     if dataset=='reveal':
         views['dedup'] = reveal_unique_test()
         check(views['dedup'] < splits['test'],dataset)
+    budgets[100] = {i:rows[i].label for i in parts['train']}
     for rate, labels in budgets.items():
-        sources = [*archived(dataset,rate,rows,parts,labels), *official(dataset,rate,rows,labels,parts['train'])]
+        sources = (full_reference(dataset,seed,parts) if rate==100 else
+                   [*archived(dataset,rate,rows,parts,labels,seed), *official(dataset,rate,rows,labels,parts['train'],seed)])
         for arm,folder,name,stats in sources:
-            run = dict(dataset=dataset, percent=rate, method=NAMES[arm], positive=sum(labels.values()),
+            run = dict(dataset=dataset, seed=seed, percent=rate, method=NAMES[arm], positive=sum(labels.values()),
                        negative=0 if arm=='pilot' else len(labels)-sum(labels.values()), **stats)
             results = []
             if name:
                 path = folder/f'{name}_predictions.csv'
                 report = evaluate_saved(folder/f'{name}.json',path,y,splits)
                 scores = {int(a['source_row']):float(a['probability']) for a in read_csv(path) if a['split']=='test'}
-                run.update(threshold=report['threshold'], predictions=str(path),config=str(folder/'config.json'))
+                run.update(threshold=report['threshold'], predictions=str(path),config=str(folder/('full_config.json' if arm=='full' else 'config.json')))
                 for view, ids in views.items():
                     truth, prob = [y[i] for i in ids], np.array([scores[i] for i in ids])
                     check(((prob>=0)&(prob<=1)).all(),path)
                     met = evaluate(truth,prob,run['threshold'])
                     ranked = budgeted_ranking(truth,prob)
-                    results.append(dict(dataset=dataset,percent=rate,method=NAMES[arm],view=view,status=run['status'],
+                    results.append(dict(dataset=dataset,seed=seed,percent=rate,method=NAMES[arm],view=view,status=run['status'],
                                         n=len(ids), positives=sum(truth),threshold=run['threshold'],
                                         **{k:met[k] for k in CLASSIFICATION_METRICS},
                                         recall_fpr_1pct=ranked['roc_recall_100bp'], hits_100=ranked['top_100_recall']*sum(truth)))
-            print(dataset,rate,NAMES[arm],run['status'],flush=True)
+            print(dataset,seed,rate,NAMES[arm],run['status'],flush=True)
             yield run,results
 
 
-def tables(groups):
-    lines = []
-    for rate in RATES:
-        lines.extend([f'### {rate}% 标注', '', '| 数据集 | 方法 | 可见正 / 负 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC | R@1% | Hit@100 |',
-                      '|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|'])
-        for run,scores in groups:
-            if run['percent']!=rate:
-                continue
-            method = run['method']
-            if run['status'].startswith('teacher_only'):
-                method += '（仅教师）'
-            if 'failed' in run['status']:
-                method += '（训练失败）'
-            for s in scores or [None]:
-                dataset = TITLES[run['dataset']] + (' 去重' if s and s['view']=='dedup' else '')
-                values = [f'{s[k]:.4f}' for k in KEYS[:-1]]+[f'{s["hits_100"]:.2f}'] if s else [run['status']]+['—']*7
-                lines.append(f"| {dataset} | {method} | {run['positive']} / {run['negative']} | "+' | '.join(values)+' |')
-        lines.append('')
-    return '\n'.join(lines)
+def summary(groups):
+    for dataset in DATASETS:
+        for rate in (*RATES,100):
+            for arm, name in NAMES.items():
+                if (rate==100) != (arm=='full'):
+                    continue
+                selected = [(r, scores) for r,scores in groups if (r['dataset'],r['percent'],r['method'])==(dataset,rate,name)]
+                check({r['seed'] for r,_ in selected}==set(SEEDS),dataset)
+                for role in (['student','teacher_only'] if arm=='ssvd' else ['model']):
+                    scores = [score for run,values in selected for score in values if score['view']=='test'
+                              and (role=='teacher_only') == run['status'].startswith('teacher_only')]
+                    if not scores and role=='teacher_only':
+                        continue
+                    row = dict(dataset=dataset, percent=rate, method=name, role=role, n=len(scores),
+                               seeds=','.join(str(v['seed']) for v in scores))
+                    for key in KEYS:
+                        values = [v[key] for v in scores]
+                        row[key] = mean(values) if values else None
+                        row[key+'_sd'] = stdev(values) if len(values)>1 else None
+                    yield row
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--partial',action='store_true',help='Display explicitly pending entries while training')
     args = parser.parse_args()
-    groups = [pair for dataset in DATASETS for pair in collect(dataset)]
-    check(len(groups)==36 and (args.partial or all(r['status']!='pending' for r,_ in groups)), ROOT)
-    for file,records in [('runs',[r for r,_ in groups]),('metrics',[s for _,scores in groups for s in scores])]:
+    groups = [pair for dataset in DATASETS for seed in SEEDS for pair in collect(dataset, seed)]
+    runs = [r for r,_ in groups]
+    check(len(runs)==len(DATASETS)*len(SEEDS)*(len(RATES)*4+1),ROOT)
+    pending = sum(r['status']=='pending' for r in runs)
+    check(args.partial or not pending, ROOT)
+    aggregate = list(summary(groups))
+    for file,records in [('seed_runs',runs),('seed_metrics',[s for _,scores in groups for s in scores]),('aggregate',aggregate)]:
         keys = list(dict.fromkeys(k for r in records for k in r))
         write_csv(ROOT/f'{file}.csv', keys, ([r.get(k,'') for k in keys] for r in records), lineterminator='\n')
-    report = Path('results/README.md')
-    text = report.read_text()
-    before, after = text.split('### 5% 标注\n',1) if TITLE in text else (None,None)
-    if before is None or TITLE not in before or END not in after:
-        raise ValueError('Missing formal section in results/README.md')
-    report.write_text(before+tables(groups)+'\n'+END+after.split(END,1)[1])
+    report = ROOT/'README.md'
+    marker = '<!-- formal tables -->'
+    intro, _ = report.read_text().split(marker)
+    lines = [intro+marker,'',f'共 {len(runs)} 组，{pending} 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。','',
+             '| 数据集 | 标记 | 方法 | 有成绩种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |',
+             '|---|---:|---|---:|---:|---:|---:|---:|---:|---:|']
+    for row in aggregate:
+        name = row['method'] + ('（仅教师）' if row['role']=='teacher_only' else '')
+        values = [('—' if not row['n'] else f'{row[k]:.4f}' + (f" ± {row[k+'_sd']:.4f}" if row['n']>1 else ''))
+                  for k in CLASSIFICATION_METRICS]
+        lines.append(f"| {TITLES[row['dataset']]} | {row['percent']}% | {name} | {row['n']}/3 | "+' | '.join(values)+' |')
+    lines.extend(['','### 未生成学生成绩或尚未完成的组','','| 数据集 | 标记 | 种子 | 方法 | 状态 | 学生更新 |','|---|---:|---:|---|---|---:|'])
+    for r in runs:
+        if r['status']=='pending' or (r['method']=='SSVD' and not r.get('promoted')):
+            lines.append(f"| {TITLES[r['dataset']]} | {r['percent']}% | {r['seed']} | {r['method']} | {r['status']} | {r.get('student_updates','—')} |")
+    report.write_text('\n'.join(lines)+'\n')
 
 
 if __name__=='__main__':

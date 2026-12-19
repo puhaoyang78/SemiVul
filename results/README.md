@@ -1,5 +1,7 @@
 # SemiVul 动机实验
 
+[10% 标记的 CFLR、CFRST 与同起点对照](crossfit_rank/README.md) · [原始 CodeBERT 正式多种子基线](formal/README.md)
+
 ## 批次表征匹配的 PNU 与交叉拟合
 
 完成 ReVeal、Devign、DiverseVul 的 10% 标注、三种子、六组对照。相对普通 PNU 交叉拟合，批次匹配使单模型的平均测试 PR-AUC 分别提高 0.01354、0.00361、0.00515。三个数据集的余弦距离都下降，负例抵消 MAE 仅在 DiverseVul 小幅改善。相对已有 CFKD，单模型在 Devign 提高 0.02310，在 ReVeal 和 DiverseVul 下降。[方法、完整结果和运行命令](matched_pnu_crossfit/README.md) · [教师与学生逐种子指标](matched_pnu_crossfit/metrics.csv) · [风险诊断](matched_pnu_crossfit/risk_aggregate.csv)
