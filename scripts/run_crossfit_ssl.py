@@ -68,7 +68,10 @@ def semi_supervised_distill_step(model, data, cfg, targets, labeled, unlabeled):
             continue
         batch = pad_inputs(data.tokenizer, data.inputs, ids).to(data.device)
         idx = [positions[i] for i in ids]
-        p = torch.from_numpy(targets['u_p' if part == 'unlabeled' else 'l_p'][idx]).to(data.device)
+        key = 'u_p' if part == 'unlabeled' else 'l_p'
+        if part == 'repeat' and 'repeat_p' in targets:
+            key = 'repeat_p'
+        p = torch.from_numpy(targets[key][idx]).to(data.device)
         feature = part == 'labeled' and cfg.get('feature_distillation', True)
         with torch.autocast(data.device.type, dtype=torch.bfloat16, enabled=cfg['bf16']):
             if feature:
@@ -257,7 +260,7 @@ def train(data, arm, cfg, orders, targets, head, output, smoke, stop_after, *, c
         elif is_correction:
             loss, info, tokens, padded_tokens = semi_supervised_distill_step(
                 model, data, cfg, targets, labeled_only[s] if labeled_distillation else None,
-                unlabeled[s] if uses_u else None)
+                unlabeled[s] if uses_u or cfg.get('repeat_labeled') else None)
         elif is_distill:
             model.classifier.eval()
             batch_ids = labeled_only[s] if labeled_distillation else unlabeled[s]
