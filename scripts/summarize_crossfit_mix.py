@@ -10,7 +10,7 @@ from scipy.stats import spearmanr
 from scripts.crossfit_ssl_data import metrics
 from scripts.run_cfkd import ROOT as CFKD
 from scripts.run_crossfit_mix import ARMS, BATCH, BEFORE, DATASETS, FULL, ROOT, SEEDS, STUDENTS, TEACHERS
-from scripts.run_crossfit_mix import read, selected, teacher_gate
+from scripts.run_crossfit_mix import STUDENT_DATASETS, read, selected, teacher_gate
 from scripts.run_icvul import write_csv, write_json
 from src.evaluation import CLASSIFICATION_METRICS as KEYS, REVIEW_BUDGETS
 
@@ -250,13 +250,14 @@ def transfer(datasets):
     tests = [row for row in contrasts if row['split'] == 'test']
     for row in tests:
         print(row['dataset'], 'Mix-U minus', row['control'], 'test PR-AUC', row['pr_auc'], 'MCC', row['mcc'])
-    if tuple(datasets) == tuple(DATASETS):
+    if len(datasets) > 1:
         overview = []
         for control in STUDENTS:
             if control == 'mix_u':
                 continue
             group = [row for row in tests if row['control'] == control]
-            item = dict(method='mix_u', control=control, datasets=len(group), pairs=sum(r['n_seeds'] for r in group))
+            item = dict(method='mix_u', control=control, datasets=','.join(datasets),
+                        pairs=sum(r['n_seeds'] for r in group))
             for k in KEYS:
                 item[k] = mean(r[k] for r in group)
                 item[k+'_dataset_wins'] = sum(r[k] > 0 for r in group)
@@ -271,6 +272,9 @@ if __name__ == '__main__':
     phase = parser.add_mutually_exclusive_group(required=True)
     phase.add_argument('--teachers', action='store_true')
     phase.add_argument('--students', action='store_true')
-    parser.add_argument('--datasets', nargs='+', choices=DATASETS, default=DATASETS)
+    parser.add_argument('--datasets', nargs='+', choices=DATASETS)
     args = parser.parse_args()
-    (diagnose if args.teachers else transfer)(args.datasets)
+    if args.teachers:
+        diagnose(args.datasets or DATASETS)
+    else:
+        transfer(args.datasets or STUDENT_DATASETS)

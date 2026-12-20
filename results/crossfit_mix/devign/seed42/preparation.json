@@ -1,0 +1,9 @@
+{
+  "seconds": 92.19129616906866,
+  "peak_mib": 1284.99365234375,
+  "pool": 17619,
+  "cf": "results/crossfit_ssl/devign/distill/pooled_teacher/targets.npz",
+  "full": "results/factorial_devign/seed42/teacher_BCE",
+  "shuffle_seed": 45,
+  "repeat_seed": 46
+}

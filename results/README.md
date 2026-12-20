@@ -1,6 +1,8 @@
 # SemiVul 动机实验
 
-[交叉拟合教师与 10% 全标记监督教师的互补性和知识迁移](crossfit_mix/README.md)
+[交叉拟合教师与 10% 全标记监督教师的互补性和知识迁移](crossfit_mix/README.md) · [九组单模型独立测试与消融](crossfit_mix/README.md#独立测试集结果)
+
+Mix 在三套数据的验证 PR-AUC 均超过 CF，但均未超过三编码器同类型集成。ReVeal、Devign 的三种子独立测试中，Mix-U 相比 Homo-U、Mix-L 和 CFKD 的平均 PR-AUC 分别低 0.00290、0.00122、0.00188。按停止要求，DiverseVul 只完成教师验证。
 
 [未标记双视图回归与交叉拟合消融](crossfit_completion/README.md) · [单阶段联合蒸馏及消融](crossfit_joint/README.md) · [交叉拟合教师的类别条件蒸馏](crossfit_conditional/README.md) · [A5 直接蒸馏的消融](crossfit_pointwise/README.md)
 

@@ -28,6 +28,7 @@ ROOT = Path('results/crossfit_mix')
 TEACHERS = ('ea', 'eb', 'cf', 'full', 'alt1', 'alt2', 'homo2', 'homo', 'mix', BEFORE, FULL)
 ARMS = ('repeat_l', 'cf_u', 'full_u', 'homo_u', 'mix_l', 'mix_u', 'mix_u_shuffled')
 STUDENTS = (BEFORE, FULL, *ARMS)
+STUDENT_DATASETS = ('reveal', 'devign')
 
 
 def sources(data, base, before):
@@ -342,7 +343,7 @@ def main():
     phase = parser.add_mutually_exclusive_group(required=True)
     phase.add_argument('--teachers', action='store_true')
     phase.add_argument('--students', action='store_true')
-    parser.add_argument('--datasets', nargs='+', choices=DATASETS, default=DATASETS)
+    parser.add_argument('--datasets', nargs='+', choices=DATASETS)
     args = parser.parse_args()
     if torch.cuda.device_count() != 1 or not torch.cuda.is_bf16_supported():
         raise RuntimeError('Select a single idle BF16 GPU')
@@ -350,7 +351,7 @@ def main():
         gate = teacher_gate()
         if read(ROOT/'gate.json') != gate or not gate['passed']:
             raise ValueError('Complete teacher diagnostics and a positive validation gate are required')
-    for dataset in args.datasets:
+    for dataset in args.datasets or (DATASETS if args.teachers else STUDENT_DATASETS):
         for function in ((teachers,) if args.teachers else (students, evaluate)):
             for seed in SEEDS:
                 out = ROOT/dataset/f'seed{seed}'
