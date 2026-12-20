@@ -2,7 +2,7 @@
 
 CrossVul 研究如何在标注有限时训练函数级漏洞检测器。下游学习只需要当前预算内的正负样本和独立验证集。最终模型是一个 CodeBERT 编码器和一个二分类头。
 
-[独立测试集主表和消融](results/README.md) · [基线协议](baselines/README.md) · [正式基线状态](results/formal/README.md) · [固定划分与标记编号](splits/)
+[独立测试集主表和消融](results/README.md) · [基线协议](baselines/README.md) · [正式基线状态](results/formal/README.md) · [Devign 诊断](results/devign/README.md) · [固定划分与标记编号](splits/)
 
 ## 方法
 
