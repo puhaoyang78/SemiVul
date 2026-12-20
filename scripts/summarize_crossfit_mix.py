@@ -54,6 +54,12 @@ def comparisons(prefix, rows, main):
         paired.append(dict(dataset=row['dataset'], split=row['split'], seed=row['seed'],
                            method=main, control=row['method'], **{k: ref[k]-row[k] for k in KEYS}))
     contrasts = aggregate(paired, ('dataset', 'split', 'method', 'control'), KEYS)
+    if prefix == 'student':
+        for row in contrasts:
+            group = [p for p in paired if all(p[k] == row[k] for k in ('dataset', 'split', 'control'))]
+            for metric in KEYS:
+                row[metric+'_wins'] = sum(p[metric] > 0 for p in group)
+                row[metric+'_ties'] = sum(p[metric] == 0 for p in group)
     table(prefix+'_paired', paired)
     table(prefix+'_contrasts', contrasts)
     return summary, contrasts
@@ -241,9 +247,23 @@ def transfer(datasets):
     by = ('dataset', 'method', 'label')
     table('retention_aggregate', aggregate(overlap, by, [k for k in overlap[0] if k not in (*by, 'seed')]))
     _, contrasts = comparisons('student', scores, 'mix_u')
-    for row in contrasts:
-        if row['split'] == 'test':
-            print(row['dataset'], 'Mix-U minus', row['control'], 'test PR-AUC', row['pr_auc'], 'MCC', row['mcc'])
+    tests = [row for row in contrasts if row['split'] == 'test']
+    for row in tests:
+        print(row['dataset'], 'Mix-U minus', row['control'], 'test PR-AUC', row['pr_auc'], 'MCC', row['mcc'])
+    if tuple(datasets) == tuple(DATASETS):
+        overview = []
+        for control in STUDENTS:
+            if control == 'mix_u':
+                continue
+            group = [row for row in tests if row['control'] == control]
+            item = dict(method='mix_u', control=control, datasets=len(group), pairs=sum(r['n_seeds'] for r in group))
+            for k in KEYS:
+                item[k] = mean(r[k] for r in group)
+                item[k+'_dataset_wins'] = sum(r[k] > 0 for r in group)
+                item[k+'_wins'] = sum(r[k+'_wins'] for r in group)
+                item[k+'_ties'] = sum(r[k+'_ties'] for r in group)
+            overview.append(item)
+        table('test_overview', overview)
 
 
 if __name__ == '__main__':
