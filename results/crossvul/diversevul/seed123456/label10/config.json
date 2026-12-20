@@ -1,0 +1,53 @@
+{
+  "dataset": "diversevul",
+  "percent": 10,
+  "seed": 123456,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "samples": 26053,
+  "max_length": 512,
+  "bf16": true,
+  "eval_batch_size": 128,
+  "encoder": {
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "gradient_clip": 1.0,
+    "optimizer": "AdamW",
+    "scheduler": "linear",
+    "warmup_fraction": 0.1,
+    "steps": 2443,
+    "warmup_steps": 244,
+    "weighting": "empirical class prior",
+    "per_class": 8
+  },
+  "head": {
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "gradient_clip": 1.0,
+    "optimizer": "AdamW",
+    "scheduler": "linear",
+    "warmup_fraction": 0.1,
+    "steps": 2443,
+    "warmup_steps": 244,
+    "weighting": "empirical class prior",
+    "per_class": 16
+  },
+  "student": {
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "gradient_clip": 1.0,
+    "optimizer": "AdamW",
+    "scheduler": "linear",
+    "warmup_fraction": 0.1,
+    "steps": 7328,
+    "warmup_steps": 733,
+    "epochs": 9,
+    "batch_size": 32,
+    "temperature": 1.0,
+    "kl": 1.0,
+    "mse": 1.0,
+    "selection": "validation PR-AUC, earliest tie",
+    "threshold": "validation MCC"
+  },
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3"
+}
