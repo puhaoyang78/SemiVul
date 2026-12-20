@@ -1,0 +1,16 @@
+{
+  "split": "valid",
+  "seeds": [
+    42,
+    1234,
+    123456
+  ],
+  "mix_minus_cf_pr_auc": {
+    "reveal": 0.015183701129388697,
+    "devign": 0.01151374893672441,
+    "diversevul": 0.01762538483640122
+  },
+  "macro": 0.014774278300838108,
+  "datasets_improved": 3,
+  "passed": true
+}
