@@ -1,0 +1,307 @@
+{
+  "status": "round_limit",
+  "promoted": true,
+  "stages": [
+    {
+      "stage": "teacher",
+      "seconds": 2162.713177891914,
+      "epochs": 62,
+      "updates": 4712,
+      "batches": 4712,
+      "saves": 3,
+      "max_f1": 0.24611032531824611,
+      "max_acc": 0.5643645279934614
+    },
+    {
+      "stage": "select1",
+      "seconds": 738.6295606051572,
+      "updates": 0,
+      "negative": 1492,
+      "positive": 507,
+      "distinct": 1763,
+      "missing_class": false
+    },
+    {
+      "stage": "student1",
+      "seconds": 3553.5166449672543,
+      "epochs": 52,
+      "updates": 52,
+      "batches": 4004,
+      "saves": 5,
+      "max_f1": 0.24876325088339224,
+      "max_acc": 0.5655905190028606
+    },
+    {
+      "stage": "select2",
+      "seconds": 738.2812597937882,
+      "updates": 0,
+      "negative": 1418,
+      "positive": 386,
+      "distinct": 3359,
+      "missing_class": false
+    },
+    {
+      "stage": "student2",
+      "seconds": 4460.722497815732,
+      "epochs": 71,
+      "updates": 71,
+      "batches": 4970,
+      "saves": 5,
+      "max_f1": 0.27097661623108665,
+      "max_acc": 0.5668165100122599
+    },
+    {
+      "stage": "select3",
+      "seconds": 738.1214538780041,
+      "updates": 0,
+      "negative": 1260,
+      "positive": 365,
+      "distinct": 4781,
+      "missing_class": false
+    },
+    {
+      "stage": "student3",
+      "seconds": 3506.2097471598536,
+      "epochs": 61,
+      "updates": 61,
+      "batches": 3843,
+      "saves": 1,
+      "max_f1": 0.28241683638832316,
+      "max_acc": 0.5680425010216592
+    },
+    {
+      "stage": "select4",
+      "seconds": 737.9698567027226,
+      "updates": 0,
+      "negative": 1178,
+      "positive": 272,
+      "distinct": 6081,
+      "missing_class": false
+    },
+    {
+      "stage": "student4",
+      "seconds": 1588.4795799199492,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1680,
+      "saves": 8,
+      "max_f1": 0.28241683638832316,
+      "max_acc": 0.5680425010216592
+    },
+    {
+      "stage": "select5",
+      "seconds": 738.6010900861584,
+      "updates": 0,
+      "negative": 1018,
+      "positive": 297,
+      "distinct": 7256,
+      "missing_class": false
+    },
+    {
+      "stage": "student5",
+      "seconds": 2844.6915557519533,
+      "epochs": 58,
+      "updates": 58,
+      "batches": 2958,
+      "saves": 8,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select6",
+      "seconds": 741.7562210359611,
+      "updates": 0,
+      "negative": 826,
+      "positive": 349,
+      "distinct": 8293,
+      "missing_class": false
+    },
+    {
+      "stage": "student6",
+      "seconds": 1349.8663571602665,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1380,
+      "saves": 1,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select7",
+      "seconds": 740.5170293701813,
+      "updates": 0,
+      "negative": 839,
+      "positive": 238,
+      "distinct": 9234,
+      "missing_class": false
+    },
+    {
+      "stage": "student7",
+      "seconds": 1254.000633624848,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1260,
+      "saves": 0,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select8",
+      "seconds": 740.2374512227252,
+      "updates": 0,
+      "negative": 748,
+      "positive": 214,
+      "distinct": 10088,
+      "missing_class": false
+    },
+    {
+      "stage": "student8",
+      "seconds": 1147.467726521194,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 1110,
+      "saves": 0,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select9",
+      "seconds": 740.6803020923398,
+      "updates": 0,
+      "negative": 661,
+      "positive": 185,
+      "distinct": 10830,
+      "missing_class": false
+    },
+    {
+      "stage": "student9",
+      "seconds": 1047.3630013200454,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 990,
+      "saves": 0,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select10",
+      "seconds": 740.396444753278,
+      "updates": 0,
+      "negative": 598,
+      "positive": 167,
+      "distinct": 11507,
+      "missing_class": false
+    },
+    {
+      "stage": "student10",
+      "seconds": 978.8211054820567,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 900,
+      "saves": 1,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select11",
+      "seconds": 740.5840006168,
+      "updates": 0,
+      "negative": 525,
+      "positive": 161,
+      "distinct": 12114,
+      "missing_class": false
+    },
+    {
+      "stage": "student11",
+      "seconds": 910.3019847897813,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 810,
+      "saves": 1,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select12",
+      "seconds": 740.3351112380624,
+      "updates": 0,
+      "negative": 489,
+      "positive": 126,
+      "distinct": 12666,
+      "missing_class": false
+    },
+    {
+      "stage": "student12",
+      "seconds": 859.4679163158871,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 720,
+      "saves": 7,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select13",
+      "seconds": 740.2965199416503,
+      "updates": 0,
+      "negative": 423,
+      "positive": 136,
+      "distinct": 13151,
+      "missing_class": false
+    },
+    {
+      "stage": "student13",
+      "seconds": 795.7811431959271,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 660,
+      "saves": 0,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select14",
+      "seconds": 739.7306516380049,
+      "updates": 0,
+      "negative": 387,
+      "positive": 130,
+      "distinct": 13613,
+      "missing_class": false
+    },
+    {
+      "stage": "student14",
+      "seconds": 760.8904008502141,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 600,
+      "saves": 2,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    },
+    {
+      "stage": "select15",
+      "seconds": 739.5278233862482,
+      "updates": 0,
+      "negative": 360,
+      "positive": 98,
+      "distinct": 14014,
+      "missing_class": false
+    },
+    {
+      "stage": "student15",
+      "seconds": 706.3277775356546,
+      "epochs": 30,
+      "updates": 30,
+      "batches": 540,
+      "saves": 0,
+      "max_f1": 0.283571915473756,
+      "max_acc": 0.5704944830404577
+    }
+  ],
+  "updates": 5284,
+  "seconds": 39022.28602666361,
+  "pseudo_positive": 3631,
+  "pseudo_negative": 12222,
+  "checkpoint": "results/formal/devign/seed1234/label10/ssvd/best_student.pth",
+  "peak_mib": 18291.52783203125
+}
