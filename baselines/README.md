@@ -21,7 +21,7 @@ python -m pip install --target "$PILOT_RUNTIME" --no-deps transformers==4.30.2 t
 以下示例指定一张空闲卡。每个命令对应一个划分和预算。论文使用的标记预算为 5%、10%、30%，另有使用全部训练标签的参考组。
 
 ```bash
-export CUDA_VISIBLE_DEVICES=0
+export CUDA_VISIBLE_DEVICES=1
 python -u -m scripts.run_baseline_benchmarks reveal --percent 5 --seed 1234
 python -u -m scripts.run_baseline_benchmarks reveal --percent 100 --seed 1234
 PYTHONPATH="$PILOT_RUNTIME" python -u -m scripts.run_formal_pilot reveal --percent 5 --seed 1234
@@ -35,3 +35,17 @@ python -m scripts.summarize
 - **SSVD** 使用 LineVul 文本实现。教师以 CE 训练，学生保留原 NRCE、辅助真实监督及三元组损失。IG_class 在 8000 条候选池上做 20 次 MC dropout，按类抽取 25%，最多 15 轮。保留官方 f1acc 停止和晋级规则。仅教师、无学生更新、采样缺类或无教师检查点分别记录。缺少有效教师时不给成绩，教师分数不并入学生均值。
 
 现有结果从保存的预测和正式配置核对。完整训练档案的检查入口为 `scripts.analyze_formal`，它需要本地训练权重和分轮选样文件。发布的逐样本预测和汇总可以在没有权重的情况下使用。正式结果见[基线记录](../results/formal/README.md)。
+
+## 推理成本
+
+下列命令逐个加载已选检查点，预热一批后计时整个测试集的前向和概率收集，不计加载与分词。使用原方法的精度、批量和填充方式。计时结果写入 `results/formal/inference.csv`，已计时的检查点会跳过。缺少有效检查点时不计时。可用 `--seed 42` 指定种子。
+
+```bash
+export CUDA_VISIBLE_DEVICES=1
+python -m scripts.measure_baselines codebert
+PYTHONPATH="$PILOT_RUNTIME" python -m scripts.measure_baselines pilot
+python -m scripts.measure_baselines ssvd
+python -m scripts.summarize
+```
+
+部分归档的普通基线曾将验证和测试合并按长度组批。单独计时测试集可能改变 BF16 的舍入，表中同时记录与归档概率的平均和最大绝对差。主表始终采用原选模记录及对应的逐样本预测。不同精度和批量的耗时反映各自实际实现。

@@ -47,12 +47,14 @@ def experiment(dataset, seed, rate, method, parts):
             if abs(record[k]-value) > 1e-12:
                 raise ValueError(f'Invalid {split} {k} in {folder}')
     return dict(dataset=dataset, seed=seed, percent=rate, method=METHODS[method], status='complete',
-                **report, training_seconds=train['total_seconds'], peak_mib=train['peak_mib'],
+                **report, training_seconds=train['total_seconds'], time_source='stage_timer', peak_mib=train['peak_mib'],
                 selected_step=selection.get('step'), valid_pr_auc=selection['pr_auc'])
 
 
 def baselines():
     runs = read_csv(ROOT/'formal/seed_runs.csv')
+    path = ROOT/'formal/inference.csv'
+    costs = {r['checkpoint']: r for r in read_csv(path)} if path.is_file() else {}
     identity = ('dataset','seed','percent','method')
     source = {tuple(r[k] for k in identity): r for r in runs}
     for row in read_csv(ROOT/'formal/seed_metrics.csv'):
@@ -64,11 +66,17 @@ def baselines():
             method = 'SSVD teacher only'
         meta = read_json(Path(run['predictions'].replace('_predictions.csv', '.json')))
         (tn, fp), (fn, tp) = meta['test']['confusion_matrix']
+        cost = costs.get(run['checkpoint'])
+        if cost and any(cost[k] != row[k] for k in (*identity, 'n')):
+            raise ValueError(f"Inconsistent inference record for {run['checkpoint']}")
+        timing = {k: cost[k] for k in ('encoders','parameters','inference_seconds','ms_per_function',
+                                        'peak_inference_mib')} if cost else {}
         yield dict(dataset=row['dataset'], seed=int(row['seed']), percent=int(row['percent']),
                    method=method, status=row['status'], n=int(row['n']), positives=int(row['positives']),
                    **{k: float(row[k]) for k in ('threshold', *KEYS)}, tn=tn, fp=fp, fn=fn, tp=tp,
                    predicted_positive_rate=(tp+fp)/int(row['n']), training_seconds=run['seconds'],
-                   peak_mib=run['peak_mib'], valid_pr_auc=meta['valid']['pr_auc'])
+                   time_source=run['time_source'], peak_mib=run['peak_mib'], valid_pr_auc=meta['valid']['pr_auc'],
+                   **timing)
 
 
 def aggregate(rows, field):
