@@ -232,20 +232,27 @@ def prepare(data, base, head, full, cfg):
             cross = cross_predictions(data, base, head, data.pool)
             source = str(base/'folds')
         review = REVIEW/f'{data.dataset}_seed{seed}'
-        if read(review/'config.json')['checkpoint'] != str(full):
+        provenance = read(review/'config.json')
+        if provenance['checkpoint'] != str(full) or provenance['pool'] != len(data.pool):
             raise ValueError(f'Wrong supervised teacher in {review}')
-        rows = read_csv(review/'teacher_pool.csv')
-        pool = {int(r['source_row']): float(r['probability']) for r in rows}
-        if len(pool) != len(rows) or len(pool) != len(data.pool):
-            raise ValueError(f'Wrong supervised pool in {review}')
-        values = dict(u_cf=cross, u_full=np.array([pool[data.rows[i].source_row] for i in data.pool]),
-                      l_full=infer(data, full, cfg, data.labeled))
+        if provenance['reused_probabilities']:
+            # Historical prior-shift subsets used hidden labels for batch membership.
+            # Recompute on the complete pool with the same grouping as both replicas.
+            supervised_pool = infer(data, full, cfg, data.pool)
+            full_source = str(full)
+        else:
+            rows = read_csv(review/'teacher_pool.csv')
+            np.testing.assert_array_equal([int(r['source_row']) for r in rows],
+                                          [data.rows[i].source_row for i in data.pool])
+            supervised_pool = np.array([float(r['probability']) for r in rows])
+            full_source = str(review/'teacher_pool.csv')
+        values = dict(u_cf=cross, u_full=supervised_pool, l_full=infer(data, full, cfg, data.labeled))
         for name in ('alt1', 'alt2'):
             print(data.dataset, seed, 'scoring U with', name, flush=True)
             values['u_'+name] = infer(data, out/name/'teacher', cfg, data.pool)
         write_json(out/'preparation.json', dict(seconds=perf_counter()-start,
                    peak_mib=torch.cuda.max_memory_allocated(data.device)/2**20, pool=len(data.pool),
-                   cf=source, full=str(review/'teacher_pool.csv'), shuffle_seed=seed+3, repeat_seed=seed+4))
+                   cf=source, full=full_source, shuffle_seed=seed+3, repeat_seed=seed+4))
         data.combine(cache, dict(**data.target_ids(), **values))
     return data.checked_targets(cache, ['u_cf', 'u_full', 'u_alt1', 'u_alt2', 'l_full'])
 

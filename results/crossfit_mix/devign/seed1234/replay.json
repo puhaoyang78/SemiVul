@@ -1,0 +1,8 @@
+{
+  "validation_only_reload_exact": true,
+  "archived_grouping": "valid + test",
+  "changed": 467,
+  "max_abs": 0.027077391743659973,
+  "archived_valid_pr_auc": 0.5763247866882547,
+  "valid_only_pr_auc": 0.5761728113792541
+}

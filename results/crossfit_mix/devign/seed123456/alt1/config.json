@@ -1,0 +1,15 @@
+{
+  "seed": 123457,
+  "steps": 359,
+  "warmup_steps": 36,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "bf16": true,
+  "max_length": 512,
+  "eval_batch_size": 64,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "batch_size": 16,
+  "binary_bce": true
+}

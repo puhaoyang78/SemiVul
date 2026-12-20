@@ -7,7 +7,10 @@ from statistics import mean, stdev
 import numpy as np
 from scipy.stats import spearmanr
 
-from scripts.run_crossfit_mix import DATASETS, ROOT, SEEDS, TEACHERS, read, teacher_gate
+from scripts.crossfit_ssl_data import metrics
+from scripts.run_cfkd import ROOT as CFKD
+from scripts.run_crossfit_mix import ARMS, BATCH, BEFORE, DATASETS, FULL, ROOT, SEEDS, STUDENTS, TEACHERS
+from scripts.run_crossfit_mix import read, selected, teacher_gate
 from scripts.run_icvul import write_csv, write_json
 from src.evaluation import CLASSIFICATION_METRICS as KEYS, REVIEW_BUDGETS
 
@@ -30,6 +33,8 @@ def aggregate(rows, by, measures):
         result = dict(zip(by, group, strict=True), n_seeds=len(entries))
         for key in measures:
             scores = [row[key] for row in entries if row[key] is not None]
+            if len(scores) != len(entries):
+                result[key+'_n_defined'] = len(scores)
             result[key] = mean(scores) if scores else None
             result[key+'_sd'] = stdev(scores) if len(scores) > 1 else None
         results.append(result)
@@ -77,8 +82,8 @@ def ranking(y, a, b):
     return result
 
 
-def agreement(y, a, b, mix):
-    n = len(y)
+def agreement(a, b, mix):
+    n = len(a)
     masks = dict(a_only=a & ~b, b_only=b & ~a, both_right=a & b, both_wrong=~a & ~b)
     row = dict(n=n, a_accuracy=a.mean(), b_accuracy=b.mean(), oracle_accuracy=(a | b).mean(),
                fused_accuracy=mix.mean())
@@ -125,7 +130,7 @@ def diagnose(datasets):
                 correct = [(probs[k] >= result[k]['threshold']) == y for k in (left, right, mix)]
                 for c in (1, 0):
                     mask = y == c
-                    classes.append(dict(**group, label=c, **agreement(y[mask], *(p[mask] for p in correct))))
+                    classes.append(dict(**group, label=c, **agreement(*(p[mask] for p in correct))))
                 rank = ranking(y, a, b)
                 np.testing.assert_allclose([rank['a_auc'], rank['b_auc']],
                                            [result[k]['roc_auc'] for k in (left, right)], atol=1e-12, rtol=0)
@@ -133,7 +138,7 @@ def diagnose(datasets):
                 ranks.append(dict(**group, **rank, fused_auc=auc, oracle_gain_vs_a=rank['oracle_auc']-rank['a_auc'],
                                   actual_gain_vs_a=auc-rank['a_auc']))
                 reviews.extend(dict(**group, **item) for item in review(y, a, b, m, tie_order))
-    summary, contrasts = comparisons('teacher', scores, 'mix')
+    _, contrasts = comparisons('teacher', scores, 'mix')
     table('teacher_usage', usage)
     for name, rows, extra in [('correlation', corr, ()), ('correctness', classes, ('label',)),
                               ('ranking', ranks, ()), ('review', reviews, ('budget',))]:
@@ -149,9 +154,103 @@ def diagnose(datasets):
         print(gate)
 
 
+def retention(a, b, student):
+    row = dict(n=len(a))
+    for name, mask, success in (('cf_only_retained', a & ~b, student),
+                                ('full_only_retained', b & ~a, student),
+                                ('new_errors', a & b, ~student),
+                                ('corrected_common_errors', ~a & ~b, student)):
+        denominator = int(mask.sum())
+        numerator = int((mask & success).sum())
+        row[name+'_n'] = numerator
+        row[name+'_denominator'] = denominator
+        row[name] = numerator/denominator if denominator else None
+    return row
+
+
+def student_usage(base, out, arm, run, cfg):
+    source = (out if arm in ARMS else base)/arm
+    usage = run['usage']
+    setup = read(source/'config.json')
+    repeat = arm in ('repeat_l', 'mix_l')
+    steps = cfg['steps']
+    expected_u = 0 if repeat or arm == BEFORE else steps*BATCH
+    if (run['selected'] != max(run['validation'], key=lambda x: x['pr_auc'])
+            or len(run['validation']) != 4 or not run['reload_exact']
+            or setup['seed'] != cfg['seed'] or setup['steps'] != steps or usage['steps'] != steps
+            or usage['labeled_draws'] or usage['label_ignored_draws'] != steps*BATCH*(1+int(repeat))
+            or usage['unlabeled_draws'] != expected_u
+            or usage['unlabeled_distinct'] != (cfg['unlabeled_count'] if expected_u else 0)):
+        raise ValueError(f'Budget or selection mismatch in {source}')
+    if arm in ARMS:
+        ref = read(base/BEFORE/'config.json')
+        if (any(ref[k] != setup[k] for k in ref if k not in ('distillation_phase', 'unlabeled_distillation'))
+                or setup['extra_kl_weight'] != 1 or setup['repeat_labeled'] != repeat
+                or setup['unlabeled_distillation'] != (not repeat) or setup['extra_target'] != arm
+                or setup['shared_head'] != read(out/'config.json')['cf']):
+            raise ValueError(f'Unmatched initialization or training protocol in {source}')
+    # Include the full first stage for historical CFKD.
+    stages = [usage]
+    if arm == FULL:
+        stages.insert(0, read(base/BEFORE/'final.json')['usage'])
+    totals = {k: sum(stage[k] for stage in stages)
+              for k in ('steps', 'seconds', 'label_ignored_draws', 'unlabeled_draws', 'unpadded_tokens')}
+    padded = sum(round(q['updates']*q['padded_tokens']) for stage in stages for q in stage['quarter_means'])
+    return dict(**totals, padded_tokens=padded, peak_mib=usage.get('peak_mib'),
+                distinct_l=usage.get('labeled_distinct'), distinct_u=usage['unlabeled_distinct'],
+                extra_distinct=usage.get('extra_distinct'), selected_step=run['selected']['step'],
+                source=str(source), checkpoint=run['checkpoint'])
+
+
+def transfer(datasets):
+    if not read(ROOT/'gate.json')['passed']:
+        raise ValueError('Teacher criterion failed')
+    scores, use, overlap = [], [], []
+    for dataset in datasets:
+        for seed in SEEDS:
+            suffix = f'{dataset}/seed{seed}'
+            out, base = ROOT/suffix, CFKD/suffix
+            cfg = read(base/'config.json')
+            teacher, tests = read(out/'teachers.json'), read(out/'test.json')
+            with np.load(out/'validation.npz') as f:
+                valid = f['y']
+            with np.load(out/'test.npz') as f:
+                y = f['y']
+                test_p = {key: f[key] for key in ('cf', 'full', *STUDENTS)}
+                if len(y) != len(np.unique(f['ids'])) or len(y) != read(base/BEFORE/'test.json')['n']:
+                    raise ValueError(f'Wrong test set in {out}')
+            cf, full = [(test_p[k] >= teacher[k]['threshold']) == y for k in ('cf', 'full')]
+            for arm in STUDENTS:
+                row = dict(dataset=dataset, seed=seed, method=arm)
+                source = (out if arm in ARMS else base)/arm
+                run = read(source/'final.json')
+                val_p = selected(source, valid)
+                use.append(dict(**row, **student_usage(base, out, arm, run, cfg)))
+                val = metrics(valid, val_p)
+                test = metrics(y, test_p[arm], val['threshold'])
+                if test != tests[arm]:
+                    raise ValueError(f'Test replay mismatch in {source}')
+                for split, truth, scores_ in [('valid', valid, val), ('test', y, test)]:
+                    scores.append(dict(**row, split=split, n=len(truth), positives=int(truth.sum()), **scores_))
+                student = (test_p[arm] >= val['threshold']) == y
+                for label in ('all', 1, 0):
+                    idx = np.ones(len(y), dtype=bool) if label == 'all' else y == label
+                    overlap.append(dict(**row, label=label, **retention(cf[idx], full[idx], student[idx])))
+    table('student_usage', use)
+    table('retention', overlap)
+    by = ('dataset', 'method', 'label')
+    table('retention_aggregate', aggregate(overlap, by, [k for k in overlap[0] if k not in (*by, 'seed')]))
+    _, contrasts = comparisons('student', scores, 'mix_u')
+    for row in contrasts:
+        if row['split'] == 'test':
+            print(row['dataset'], 'Mix-U minus', row['control'], 'test PR-AUC', row['pr_auc'], 'MCC', row['mcc'])
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--teachers', action='store_true', required=True)
+    phase = parser.add_mutually_exclusive_group(required=True)
+    phase.add_argument('--teachers', action='store_true')
+    phase.add_argument('--students', action='store_true')
     parser.add_argument('--datasets', nargs='+', choices=DATASETS, default=DATASETS)
     args = parser.parse_args()
-    diagnose(args.datasets)
+    (diagnose if args.teachers else transfer)(args.datasets)
