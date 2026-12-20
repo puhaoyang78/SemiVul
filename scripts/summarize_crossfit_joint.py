@@ -8,8 +8,10 @@ from scipy.special import rel_entr
 
 from scripts.run_cfkd import BEFORE, PREVIOUS_KD, ROOT as CFKD
 from scripts.run_crossfit_joint import BATCH, CONDITIONAL, ROOT, experiment
+from scripts.run_icvul import write_csv
 from scripts.run_pnu_representation import read
 from scripts.summarize_crossfit_completion import make_parser, compare
+from scripts.summarize_crossfit_rank import measures
 from src.evaluation import CLASSIFICATION_METRICS
 
 
@@ -93,14 +95,31 @@ def main():
         lines.append(f"| {r['dataset']} | {r['seed']} | {r['method']} | {r['pr_auc']:.5f} | {r['mcc']:.5f} | "
                      f"{r['kl_from_cross']:.6f} | {r['labeled_draws']} | {r['unlabeled_draws']} |")
     lines += ['','CFKD 仅列第二阶段用量，另需 Before SSL。时间包含训练、验证、保存和重载校验。共用准备时间只计一次。','']
-    passed = True
-    for arm in dict.fromkeys(r['reference'] for r in contrasts):
-        diffs = [r['pr_auc'] for r in contrasts if r['reference']==arm]
-        if arm not in ('before_ssl','cfkd'):
-            passed &= mean(diffs)>0
-        change = f'{mean(diffs):+.5f}' if abs(mean(diffs))>=5e-6 else f'{mean(diffs):+.3g}'
-        lines.append(f"- 相对 {arm} 的平均验证 PR-AUC 差值为 {change}，严格提高 {sum(x>0 for x in diffs)}/{len(diffs)}。")
-    lines += ['', '通过初步验证条件，仍需复核。' if passed else '未通过预定条件，尚不能支持完整方法的假设。']
+    if len(args.seed)>1:
+        stats = []
+        for d in args.datasets:
+            for group,items,key in [('validation',rows,'method'),('difference',contrasts,'reference')]:
+                for arm in dict.fromkeys(r[key] for r in items):
+                    selected = [r for r in items if r['dataset']==d and r[key]==arm]
+                    stats.append(dict(dataset=d,group=group,method=arm,**measures(selected)))
+        write_csv(root/'aggregate.csv',tuple(stats[0]),(r.values() for r in stats),lineterminator='\n')
+        lines += ['[各数据集验证指标及配对差值的均值和样本标准差](aggregate.csv)','']
+    for confirm in (False,True):
+        subset = [r for r in contrasts if (r['seed']!=42)==confirm]
+        if not subset:
+            continue
+        if len(args.seed)>1:
+            lines += ['### 复核种子 1234 和 123456' if confirm else '### 初筛种子 42','']
+        passed = True
+        for arm in dict.fromkeys(r['reference'] for r in subset):
+            diffs = [r['pr_auc'] for r in subset if r['reference']==arm]
+            if arm not in ('before_ssl','cfkd'):
+                passed &= mean(diffs)>0
+            change = f'{mean(diffs):+.5f}' if abs(mean(diffs))>=5e-6 else f'{mean(diffs):+.3g}'
+            lines.append(f"- 相对 {arm} 的平均验证 PR-AUC 差值为 {change}，严格提高 {sum(x>0 for x in diffs)}/{len(diffs)}。")
+        success = '复核种子的平均差值通过消融条件，仍需核对强对照及测试结果。' if confirm else '通过初步验证条件，仍需复核。'
+        lines += ['',success if passed else '未通过预定条件，尚不能支持完整方法的假设。','']
+    lines.pop()
     report.write_text('\n'.join(lines)+'\n')
     print('\n'.join(lines[-9:]))
 
