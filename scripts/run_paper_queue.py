@@ -131,28 +131,32 @@ def baseline(dataset, seed, rate, gpu, send):
         report(f'Report {module} on {dataset} {rate}% seed {seed}', send, formal=True)
 
 
-def run_stage(stage, send):
-    def worker(dataset, gpu):
-        if stage == 'baselines':
-            for seed in SEEDS:
-                for rate in (10, 5, 30):
-                    baseline(dataset, seed, rate, gpu, send)
-                if not (ARCHIVE/dataset/f'seed{seed}/full.json').is_file():
-                    invoke('run_baseline_benchmarks', [dataset, '--seed', seed, '--percent', 100], gpu)
-                    report(f'Report full supervision on {dataset} seed {seed}', send, formal=True)
-        elif stage == 'ablation':
-            for seed in SEEDS:
-                for method in ('within', 'ensemble'):
-                    experiment(dataset, seed, 10, method, gpu, send)
-        else:
-            for seed in SEEDS[:1] if stage == 'first' else SEEDS[1:]:
-                for rate in RATES:
-                    experiment(dataset, seed, rate, 'crossvul', gpu, send)
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        tasks = [pool.submit(worker, dataset, i) for i, dataset in enumerate(DATASETS[:2])]
-        for task in tasks:
-            task.result()
-    worker('diversevul', 0)
+def run_models(seeds, send):
+    for seed in seeds:
+        for dataset in DATASETS:
+            for rate in RATES:
+                experiment(dataset, seed, rate, 'crossvul', 0, send)
+
+
+def remaining_models(send):
+    run_models(SEEDS[1:], send)
+    report('Complete all CrossVul main tests on GPU 0', send)
+    for dataset in DATASETS:
+        for seed in SEEDS:
+            for method in ('within', 'ensemble'):
+                experiment(dataset, seed, 10, method, 0, send)
+    report('Complete all matched 10% ablations on GPU 0', send)
+
+
+def remaining_baselines(send):
+    for dataset in DATASETS:
+        for seed in SEEDS:
+            for rate in (10, 5, 30):
+                baseline(dataset, seed, rate, 1, send)
+            if not (ARCHIVE/dataset/f'seed{seed}/full.json').is_file():
+                invoke('run_baseline_benchmarks', [dataset, '--seed', seed, '--percent', 100], 1)
+                report(f'Report full supervision on {dataset} seed {seed}', send, formal=True)
+    report('Complete formal baseline runs on GPU 1', send, formal=True)
 
 
 def main():
@@ -162,7 +166,7 @@ def main():
     ROOT.mkdir(parents=True, exist_ok=True)
     with (ROOT/'queue.lock').open('a') as lock:
         flock(lock, LOCK_EX | LOCK_NB)
-        run_stage('first', args.publish)
+        run_models(SEEDS[:1], args.publish)
         invoke('summarize')
         first = [r for r in read_csv(RESULTS/'per_seed.csv') if r['seed']=='42' and r['method']=='CrossVul']
         if {(r['dataset'],int(r['percent'])) for r in first} != {(d,p) for d in DATASETS for p in RATES}:
@@ -170,9 +174,10 @@ def main():
         table(ROOT/'seed42.csv', first)
         if args.publish:
             publish('Complete nine independent seed 42 CrossVul tests', [*result_files(), ROOT/'seed42.csv'])
-        for stage in ('remaining', 'ablation', 'baselines'):
-            run_stage(stage, args.publish)
-            report('Complete '+stage+' comparisons', args.publish, formal=stage=='baselines')
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            jobs = [pool.submit(worker, args.publish) for worker in (remaining_models, remaining_baselines)]
+            for job in jobs:
+                job.result()
         invoke('analyze_formal')
         invoke('summarize')
         invoke('analyze_devign')
