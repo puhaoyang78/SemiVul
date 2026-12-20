@@ -100,6 +100,39 @@ def aggregate(rows, field):
     return result
 
 
+def first_round(tests):
+    index = {(r['dataset'], r['percent'], r['method']): r for r in tests if r['seed']==42}
+    lines = ['## 首轮独立测试对照（种子 42）', '',
+             '每行使用同一组标记编号。Δ 为 CrossVul 减去该行在相应指标上最高的有效同预算基线，'
+             '按未舍入的数值计算。正值表示 CrossVul 领先。单种子结果不代表三种子均值。', '',
+             'SSVD 的 † 表示只得到教师，— 表示未生成有效检查点。两种情况都不参与该行最强对照的计算。', '']
+    scores = [('pr_auc', 'PR-AUC'), ('mcc', 'MCC'), ('f1', 'F1')]
+    for key, title in scores:
+        lines.extend([f'### {title}', '',
+                      '| 数据集 | 标记 | Supervised | Standard SSL | PILOT | SSVD | CrossVul | Δ |',
+                      '|---|---:|---:|---:|---:|---:|---:|---:|'])
+        for dataset in DATASETS:
+            for rate in RATES:
+                main = index.get((dataset, rate, 'CrossVul'))
+                if not main:
+                    continue
+                controls = [index.get((dataset, rate, name)) for name in BASE]
+                cells = [f'{r[key]:.5f}' if r else '—' for r in controls]
+                teacher = index.get((dataset, rate, 'SSVD teacher only'))
+                if teacher:
+                    cells[-1] = f"{teacher[key]:.5f}†"
+                gain = main[key]-max(r[key] for r in controls if r)
+                lines.append(f'| {TITLES[dataset]} | {rate}% | ' + ' | '.join(cells) +
+                             f" | {main[key]:.5f} | {gain:+.5f} |")
+        lines.append('')
+    lines.extend(['### 100% Supervised 参考', '', '| 数据集 | PR-AUC | MCC | F1 |', '|---|---:|---:|---:|'])
+    for dataset in DATASETS:
+        ref = index.get((dataset, 100, 'Full Supervised'))
+        if ref:
+            lines.append(f'| {TITLES[dataset]} | ' + ' | '.join(f'{ref[k]:.5f}' for k, _ in scores) + ' |')
+    return lines
+
+
 def render(summary, tests, pairs):
     index = {(r['dataset'],r['percent'],r['method']): r for r in summary}
     def cell(r, key):
@@ -139,6 +172,8 @@ def render(summary, tests, pairs):
     for row in pairs:
         text.append(f"| {TITLES[row['dataset']]} | {row['percent']}% | {row['control']} | {row['seeds']} | "
                     f"{cell(row,'pr_auc')} | {cell(row,'mcc')} | {row['pr_auc_wins']}/{row['n_seeds']} |")
+    if progress == len(DATASETS)*len(RATES):
+        text.extend(['', *first_round(tests)])
     (ROOT/'README.md').write_text('\n'.join(text)+'\n')
 
 
