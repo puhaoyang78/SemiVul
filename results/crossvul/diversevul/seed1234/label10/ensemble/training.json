@@ -1,0 +1,32 @@
+{
+  "selected": {
+    "n": 32996,
+    "positives": 1767,
+    "threshold": 0.061332158744335175,
+    "mcc": 0.18306310322368166,
+    "f1": 0.20523456790123457,
+    "precision": 0.12431203637233788,
+    "recall": 0.5880022637238257,
+    "roc_auc": 0.743936602250136,
+    "pr_auc": 0.1596037881491472,
+    "hits_100": 41.0,
+    "recall_fpr_1pct": 0.07753254102999434,
+    "tn": 23910,
+    "fp": 7319,
+    "fn": 728,
+    "tp": 1039,
+    "predicted_positive_rate": 0.253303430718875
+  },
+  "steps": 0,
+  "draws": 0,
+  "seconds": 0.0,
+  "head_seconds": 13.640674155205488,
+  "features_seconds": 71.22148406831548,
+  "method": "ensemble",
+  "encoder_seconds": 451.63345535099506,
+  "preparation_seconds": 39.67001411598176,
+  "head_prior": 0.05638506122135647,
+  "peak_mib": 2056.23486328125,
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "total_seconds": 576.1656276904978
+}
