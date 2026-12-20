@@ -1,18 +1,14 @@
-from collections import Counter, defaultdict
-
 import numpy as np
 from sklearn.metrics import auc, confusion_matrix, f1_score, matthews_corrcoef, precision_recall_curve
 from sklearn.metrics import accuracy_score, precision_score, recall_score, roc_auc_score, roc_curve
 
 
 CLASSIFICATION_METRICS = ('mcc', 'f1', 'precision', 'recall', 'roc_auc', 'pr_auc')
-METRICS = ('mcc', 'f1', 'precision', 'recall', 'pr_auc')
-CWE_GROUPS = ('unseen', 'sparse', 'frequent', 'unknown')
 FPR_BPS = (10, 50, 100, 500)
 REVIEW_BUDGETS = (50, 100, 200)
 
 
-def validation_threshold(labels, scores):
+def validation_threshold(labels, scores, *, maximize_f1=False):
     order = np.argsort(-scores, kind='stable')
     sorted_scores = scores[order]
     ends = np.flatnonzero(np.r_[sorted_scores[1:] != sorted_scores[:-1], True])
@@ -23,7 +19,8 @@ def validation_threshold(labels, scores):
     fn, tn = positives - tp, negatives - fp
     denominator = np.sqrt((tp + fp) * (tp + fn) * (tn + fp) * (tn + fn))
     mcc = np.divide(tp * tn - fp * fn, denominator, out=np.zeros_like(tp), where=denominator > 0)
-    best = np.flatnonzero(mcc == mcc.max())
+    objective = 2*tp/(2*tp+fp+fn) if maximize_f1 else mcc
+    best = np.flatnonzero(objective == objective.max())
     return float(sorted_scores[ends[min(best, key=lambda i: abs(sorted_scores[ends[i]] - 0.5))]])
 
 
@@ -93,50 +90,16 @@ def budgeted_ranking(labels, scores):
     return metrics
 
 
-def operating_point(labels, scores, threshold):
-    truth = np.asarray(labels, dtype=bool)
-    predicted = scores >= threshold
-    return {'fpr': float(predicted[~truth].mean()), 'recall': float(predicted[truth].mean()),
-            'alert_rate': float(predicted.mean())}
-
-
-def cwe_group(row, initial_cwes):
-    if not row.cwes:
-        return 'unknown'
-    count = min(initial_cwes[cwe] for cwe in row.cwes)
-    if count == 0:
-        return 'unseen'
-    return 'sparse' if count <= 2 else 'frequent'
-
-
-def coverage(rows, positive_ids, initial_cwes):
-    counts = Counter(cwe for i in positive_ids for cwe in rows[i].cwes)
-    groups = Counter(cwe_group(rows[i], initial_cwes) for i in positive_ids)
-    return {'known_positives': len(positive_ids) - groups['unknown'], 'unknown_positives': groups['unknown'],
-            'cwe_counts': dict(sorted(counts.items())), 'distinct_cwes': len(counts),
-            'new_cwes': sorted(counts.keys() - initial_cwes.keys()),
-            'positive_groups': {name: groups[name] for name in CWE_GROUPS}}
-
-
-def pseudo_summary(rows, selected, initial_cwes):
-    by_label = defaultdict(list)
-    for i, label in selected.items():
-        by_label[label].append(i)
-    correct = {label: sum(rows[i].label == label for i in by_label[label]) for label in (0, 1)}
-    true_positive_ids = [i for i in by_label[1] if rows[i].label == 1]
-    return {'samples': len(selected), 'accuracy': sum(correct.values()) / len(selected),
-            'by_predicted_class': {label: {'samples': len(by_label[label]), 'correct': correct[label],
-                                            'accuracy': correct[label] / len(by_label[label])} for label in (0, 1)},
-            'true_labels': dict(Counter(rows[i].label for i in selected)),
-            'correct_pseudo_positive_coverage': coverage(rows, true_positive_ids, initial_cwes)}
-
-
-def test_cwe_recall(rows, ids, scores, threshold, initial_cwes):
-    totals, hits = Counter(), Counter()
-    for i, score in zip(ids, scores, strict=True):
-        if rows[i].label == 1:
-            group = cwe_group(rows[i], initial_cwes)
-            totals[group] += 1
-            hits[group] += int(score >= threshold)
-    return {group: {'positives': totals[group], 'detected': hits[group],
-                    'recall': hits[group] / totals[group] if totals[group] else None} for group in CWE_GROUPS}
+def measures(labels, scores, threshold):
+    y = np.asarray(labels)
+    p = np.asarray(scores, dtype=np.float64)
+    if p.shape != y.shape or not np.isfinite(p).all() or np.any((p < 0) | (p > 1)):
+        raise ValueError('Invalid probabilities')
+    result = evaluate(y, p, threshold)
+    rank = budgeted_ranking(y, p)
+    tn, fp, fn, tp = np.ravel(result['confusion_matrix']).tolist()
+    return dict(n=len(y), positives=int(y.sum()), threshold=threshold,
+                **{k: float(result[k]) for k in CLASSIFICATION_METRICS},
+                hits_100=float(rank['top_100_recall'] * y.sum()),
+                recall_fpr_1pct=float(rank['roc_recall_100bp']),
+                tn=tn, fp=fp, fn=fn, tp=tp, predicted_positive_rate=float((p >= threshold).mean()))

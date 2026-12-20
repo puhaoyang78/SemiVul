@@ -1,4 +1,4 @@
-"""LineVul-SSVD on SemiVul splits. The release supplies both train loops, sampler, losses and stoppers."""
+"""LineVul-SSVD on CrossVul splits. The release supplies both train loops, sampler, losses and stoppers."""
 import argparse
 import json
 import sys
@@ -14,7 +14,7 @@ from sklearn.metrics import f1_score
 from torch.utils.data import DataLoader, Dataset
 
 from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, SEEDS, finish, run_budgets, timed
-from scripts.run_icvul import write_csv, write_json
+from src.io_utils import write_csv, write_json
 
 REPO = Path('baselines/SSVD').resolve()
 LINE = REPO/'LineVul_SSVD'

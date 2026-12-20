@@ -5,3 +5,6 @@ __pycache__/
 /results/*/
 /results/*.log
 /results/*.exit
+
+/data/
+/25764570.zip

@@ -7,50 +7,29 @@ import numpy as np
 import torch
 from transformers import AutoTokenizer
 
-from scripts.run_factorial import SEEDS, dataset_rows
-from scripts.run_baseline_benchmarks import load_initial
-from scripts.run_icvul import CODEBERT, read_csv, write_csv, write_json
+from src.data import CODEBERT, DATASETS, RATES, SEEDS, dataset_rows, labels_for
+from src.io_utils import write_csv, write_json
 from src.evaluation import evaluate_valid_test
 
 ROOT = Path('results/formal')
 ARCHIVE = Path('results/baseline_reproduction/unified')
-DATASETS = ('reveal', 'devign', 'diversevul')
-RATES = (5, 10, 30)
-
-
-def labeled(path):
-    items = read_csv(path/'labeled.csv')
-    result = {int(r['source_row']): int(r['label']) for r in items}
-    if len(result) != len(items):
-        raise ValueError(f'Duplicate labeled row in {path}')
-    return result
 
 
 def read_data(dataset, seed):
     rows, parts = dataset_rows(dataset)
-    root = ARCHIVE/dataset
-    expected = [(rows[i].source_row, s) for s, ids in parts.items() for i in ids]
-    if expected != [(int(r['source_row']), r['split']) for r in read_csv(root/'splits.csv')]:
-        raise ValueError('Mismatched input splits')
-    position = {rows[i].source_row:i for i in parts['train']}
+    position = {rows[i].source_row: i for i in parts['train']}
     budgets = {}
     previous = {}
     for rate in RATES:
-        folder = root/f'seed{seed}'/f'label{rate}'
-        expected_labels, _ = load_initial(dataset, seed, rows, parts['train'], rate)
-        if rate == 5 and not (folder/'labeled.csv').is_file():
-            current = expected_labels
-        else:
-            current = {position[i]:y for i,y in labeled(folder).items()}
-            if current != expected_labels:
-                raise ValueError(f'Archived split disagrees with seed {seed} in {folder}')
-        if not previous.items() < current.items() or any(rows[i].label != y for i,y in current.items()):
+        current = {position[i]: y for i, y in labels_for(dataset, seed, rate).items()}
+        if not previous.items() < current.items() or any(rows[i].label != y for i, y in current.items()):
             raise ValueError('Mismatched nested labels')
         budgets[rate] = previous = current
     return rows, parts, budgets
 
 
 def run_budgets(args, arm, runner, *modules):
+    torch.cuda.set_device(0)
     tokens = None
     for seed in args.seed:
         rows, parts, budgets = read_data(args.dataset, seed)

@@ -15,8 +15,48 @@ import torch
 from torch.utils.data import TensorDataset
 
 from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, SEEDS, finish, run_budgets, timed
-from scripts.reproduce_pilot_reveal import prepare_source
-from scripts.run_icvul import write_csv, write_json
+from src.io_utils import write_csv, write_json
+
+
+PILOT = Path('baselines/PILOT')
+
+
+def prepare_source(source_dir):
+    files = {}
+    for name in ('run.py', 'model.py'):
+        files[name] = (PILOT / name).read_text()
+    run = files['run.py']
+    run = run.replace(
+        'try:\n    from torch.utils.tensorboard import SummaryWriter\n'
+        'except:\n    from tensorboardX import SummaryWriter\n', '')
+    run = run.replace('os.environ["CUDA_VISIBLE_DEVICES"] = "0"',
+                      'os.environ.setdefault("CUDA_VISIBLE_DEVICES", "0")')
+    # The positive percentile is never read by the candidate selector.
+    run = run.replace('prob_la = probs_la[round(0.20*len(probs_la))]',
+                      'prob_la = probs_la[round(0.20*len(probs_la))] if probs_la else None')
+    # The formal runner supplies cached validation inputs and holds test out until selection.
+    run = run.replace("eval_dataset = TextDataset(tokenizer, args,args.eval_data_file, epoch=-1)",
+                      "eval_dataset = args.validation")
+    run = run.replace("        evaluate(args,model,tokenizer,type='test')", "")
+    run = run.replace("    for i in range(args.P_num+args.N_num):\n        if i not in indexes_la and i not in indexes_rn:",
+                      "    assigned = set(indexes_la) | set(indexes_rn)\n"
+                      "    for i in range(args.train_size):\n        if i not in assigned:")
+    # Retain the candidates and weights after each author-defined iteration.
+    run = run.replace('def iterative(args, model, tokenizer,eval_dataset=None,',
+                      'def iterative(args, model, tokenizer, round_no, eval_dataset=None,')
+    run = run.replace('= iterative(args, model, tokenizer,\n', '= iterative(args, model, tokenizer, i,\n')
+    run = run.replace('    # RP and RN increase simultaneously according to the threshold', '''
+    with open(os.path.join(args.labels_file, f'round_{round_no + 1:02d}_predictions.csv'),
+              'w', newline='') as stream:
+        writer = csv.writer(stream)
+        writer.writerow(['row_index', 'source_id', 'probability'])
+        writer.writerows((i, args.sources[i], float(p[0]))
+                         for i, p in zip(indexes_un, logits))
+
+    # RP and RN increase simultaneously according to the threshold''')
+    model = files['model.py'].replace('        cls = cls.squeeze()\n', '')
+    (source_dir/'run.py').write_text(run)
+    (source_dir/'model.py').write_text(model)
 
 
 def initialize(official, seed, mixed=False):
@@ -148,7 +188,7 @@ if __name__=='__main__':
     if torch.cuda.device_count()!=1:
         raise RuntimeError('Select exactly one GPU with CUDA_VISIBLE_DEVICES')
     with TemporaryDirectory(prefix='pilot-') as folder:
-        prepare_source(Path(folder), formal=True)
+        prepare_source(Path(folder))
         sys.path.insert(0, folder)
         import run as official
         run_budgets(args, 'pilot', run, official)

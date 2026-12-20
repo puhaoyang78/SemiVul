@@ -7,13 +7,11 @@ from statistics import mean, stdev
 
 import numpy as np
 
-from scripts.analyze_factorial import reveal_unique_test
-from scripts.analyze_pnu import evaluate_saved
 from scripts.formal_data import ARCHIVE, CODEBERT, DATASETS, RATES, ROOT, SEEDS, read_data
-from scripts.run_icvul import read_csv, write_csv
+from src.io_utils import read_csv, write_csv
 from src.evaluation import CLASSIFICATION_METRICS, budgeted_ranking, evaluate
-from src.events import DIVERSE_SPLIT
-from src.selection import confidence_selection
+from src.evaluation import validation_threshold
+from scripts.run_baseline_benchmarks import confidence_selection
 
 NAMES = {'full':'Full Supervised', 'supervised':'Supervised', 'standard':'Standard SSL', 'pilot':'PILOT', 'ssvd':'SSVD'}
 TITLES = {'devign':'Devign','reveal':'ReVeal','diversevul':'DiverseVul'}
@@ -27,6 +25,26 @@ def read(path):
 def check(condition, path):
     if not condition:
         raise ValueError(f'Protocol or artifact mismatch in {path}')
+
+
+def evaluate_saved(path, predictions, reference, split_sets):
+    report = json.loads(path.read_text())
+    records = read_csv(predictions)
+    for split in ('valid', 'test'):
+        items = [record for record in records if record['split'] == split]
+        ids = [int(record['source_row']) for record in items]
+        if len(ids) != len(split_sets[split]) or set(ids) != split_sets[split]:
+            raise ValueError(f'Prediction membership mismatch in {predictions}')
+        truth = [reference[i] for i in ids]
+        if truth != [int(record['label']) for record in items]:
+            raise ValueError(f'Prediction references disagree in {predictions}')
+        scores = np.asarray([float(record['probability']) for record in items])
+        if split == 'valid' and not np.isclose(validation_threshold(truth, scores), report['threshold']):
+            raise ValueError(f'Threshold was not selected by the recorded validation rule in {path}')
+        verified = evaluate(truth, scores, report['threshold'])
+        if any(not np.isclose(verified[key], report[split][key]) for key in CLASSIFICATION_METRICS):
+            raise ValueError(f'Cannot recompute the saved {split} metrics in {path}')
+    return report
 
 
 def archived(dataset, rate, rows, parts, labels, seed):
@@ -47,12 +65,12 @@ def archived(dataset, rate, rows, parts, labels, seed):
         check(cfg[k]==v, root)
     teacher = root/'teacher'
     begin = root/'config.json'
-    if rate==10:
+    if rate==10 and cfg.get('archived_teacher'):
         teacher = Path(cfg['archived_teacher'])
         source = read(teacher.parent/'config.json')
         begin = teacher.parent/'labeled.csv'
         if dataset=='diversevul':
-            check(source['split_file']==str(DIVERSE_SPLIT/'splits.csv') and source['checkpoint']==str(teacher), teacher)
+            check(source['split_file']=='results/event_runs/diversevul/splits.csv' and source['checkpoint']==str(teacher), teacher)
             settings.pop('dataset')
         check(all(source[k]==v for k,v in settings.items()) and source.get('teacher_steps',source['steps'])==steps
               and source.get('supcon_weight',0)==0, teacher)
@@ -199,7 +217,11 @@ def collect(dataset, seed):
     y = {rows[i].source_row:rows[i].label for s in splits for i in parts[s]}
     views = {'test':splits['test']}
     if dataset=='reveal':
-        views['dedup'] = reveal_unique_test()
+        from collections import Counter
+        text = [' '.join(r.code.split()) for r in rows]
+        development = {text[i] for i in parts['train']+parts['valid']}
+        counts = Counter(text[i] for i in parts['test'])
+        views['dedup'] = {rows[i].source_row for i in parts['test'] if text[i] not in development and counts[text[i]]==1}
         check(views['dedup'] < splits['test'],dataset)
     budgets[100] = {i:rows[i].label for i in parts['train']}
     for rate, labels in budgets.items():
@@ -261,7 +283,7 @@ def main():
     aggregate = list(summary(groups))
     for file,records in [('seed_runs',runs),('seed_metrics',[s for _,scores in groups for s in scores]),('aggregate',aggregate)]:
         keys = list(dict.fromkeys(k for r in records for k in r))
-        write_csv(ROOT/f'{file}.csv', keys, ([r.get(k,'') for k in keys] for r in records), lineterminator='\n')
+        write_csv(ROOT/f'{file}.csv', keys, ([r.get(k,'') for k in keys] for r in records))
     report = ROOT/'README.md'
     marker = '<!-- formal tables -->'
     intro, _ = report.read_text().split(marker)

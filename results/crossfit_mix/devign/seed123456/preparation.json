@@ -1,9 +1,0 @@
-{
-  "seconds": 106.84648094279692,
-  "peak_mib": 2721.3076171875,
-  "pool": 17619,
-  "cf": "results/crossfit_joint/devign/seed123456/targets.npz",
-  "full": "results/factorial_devign/seed123456/teacher_BCE",
-  "shuffle_seed": 123459,
-  "repeat_seed": 123460
-}

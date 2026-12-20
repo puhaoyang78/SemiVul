@@ -1,19 +1,8 @@
-# 原始 CodeBERT 正式基线
+# 正式基线记录
 
-固定训练、验证、测试划分。每个种子复用 10% 的标记编号，5% 按类别抽取其一半，30% 沿用原扩充规则。逐项检查 5% ⊂ 10% ⊂ 30%。全监督使用全部训练标签，每个种子只计算一次。各方法保持原训练预算和选模规则，统一按验证 MCC 选阈值。协议细节见[原始单种子记录](../README.md#正式基线对比原始-codebert种子-42)。
+[训练协议与环境](../../baselines/README.md) · [逐次运行和状态](seed_runs.csv) · [逐种子测试及 ReVeal 去重视图](seed_metrics.csv) · [均值与样本标准差](aggregate.csv)
 
-[逐次运行和状态](seed_runs.csv) · [逐种子指标及 ReVeal 去重视图](seed_metrics.csv) · [测试集均值和样本标准差](aggregate.csv)
-
-PILOT 只使用可见正例。SSVD 完整保留官方教师、学生、采样和早停逻辑。无教师检查点时无成绩，未晋级时只报告教师参考。旧短程结果不参与汇总。历史耗时由原计时或文件时间估算，未记录的峰值显存留空。新运行的 peak_mib 为 PyTorch 峰值分配量。
-
-以下命令以 ReVeal 为例，其他数据集只替换名称。按队列运行时每次指定一个比例。
-
-```bash
-CUDA_VISIBLE_DEVICES=0 python -m scripts.run_baseline_benchmarks reveal --arm supervised standard --percent 5 --seed 1234 123456 --no-full
-CUDA_VISIBLE_DEVICES=0 PYTHONPATH=/tmp/semivul-pilot-ase-runtime python -m scripts.run_formal_pilot reveal --seed 1234 123456 --percent 10 5 30
-CUDA_VISIBLE_DEVICES=0 python -m scripts.run_formal_ssvd reveal --seed 1234 123456 --percent 10 5 30
-python -m scripts.analyze_formal --partial
-```
+按相同标记编号复用可核验的训练。PILOT 只用可见正例。SSVD 无有效教师检查点不计成绩，未晋级者单列教师参考。耗时取训练计时或原始文件时间估算，来源见 time_source，未记录的峰值显存留空。主表使用原测试全集。ReVeal 去重视图额外排除与开发集重复或在测试集中重复的规范化文本。
 
 <!-- formal tables -->
 

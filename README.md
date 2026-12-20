@@ -1,91 +1,68 @@
-# SemiVul
+# CrossVul
 
-[10% 标记的 CFLR、CFRST 与同起点对照](results/crossfit_rank/README.md) · [原始 CodeBERT 正式多种子基线](results/formal/README.md)
+CrossVul 研究如何在标注有限时训练函数级漏洞检测器。下游学习只需要当前预算内的正负样本和独立验证集。最终模型是一个 CodeBERT 编码器和一个二分类头。
 
-SemiVul 用 CodeBERT 研究低标注漏洞检测。实验协议、结果表和图见 [实验结果](results/README.md)。
+[独立测试集主表和消融](results/README.md) · [基线协议](baselines/README.md) · [正式基线状态](results/formal/README.md) · [固定划分与标记编号](splits/)
 
-CFKD（Cross-Fitted Knowledge Distillation）通过交叉拟合教师和固定学生的未标记自蒸馏训练单模型。正式入口、三种子消融协议和运行命令见 [CFKD 实验报告](results/cfkd/README.md)。
+## 方法
 
-## 论文实验队列
+1. **Cross-Fitted Representation Learning**。将标记集 L 按类别分层，分成互斥且尽量等大的 A 和 B。两个编码器 EA、EB 各自从原始 CodeBERT 开始，只用对应折的真实标签监督微调。冻结后，用 EA 编码 B，用 EB 编码 A。将这两部分折外 CLS 与各自标签合并，训练共享分类头 H。
+2. **Knowledge Distillation**。固定两个编码器和 H，对 L 的每个函数同时取两路输出。令 q 为两路类别概率的平均，h 为 H 中 dense 后经过 tanh 的两路隐藏向量的平均。单学生从原始 CodeBERT 开始，继承并冻结 H，关闭头部 Dropout。仅更新学生编码器，以温度 1 最小化 KL(q ‖ p) + MSE(h, h_student)。学生不再计算真实标签分类损失。
 
-当前使用 `python -u -m scripts.run_paper_queue --gpu 1 --publish` 串行补齐原实验，将 GPU0 留给新方法验证。省略 `--gpu` 时，队列先在 GPU0、GPU1 上分别训练 CFLR、CFRST，再运行 ReVeal 和 Devign 的对照及正式基线。默认双卡队列进入 DiverseVul 阶段后只用 GPU0。加 `--publish` 会在每阶段结束后提交指定结果表和小型 JSON，并推送到 origin/main。重新执行会检查已完成的任务，训练日志在 `results/crossfit_rank/gpu{0,1}.log`。新方法从最近一次保存的优化器状态恢复。PILOT 复用已完成的训练阶段，SSVD 复用已完成的教师，两者中断的迭代部分从该阶段起点重新执行。正式环境依赖见[基线说明](results/formal/README.md)。
+H 的训练严格使用折外特征。蒸馏目标同时使用两路分支，其中一路见过该函数的标签。训练过程无额外未标记样本、伪标签或继续预训练。推理只需所选学生目录。设计动机见[标记复用诊断](results/motivation/README.md)。
 
-## 半监督基线复现
+## 环境与数据
 
-PILOT 和 SSVD 使用已核对的完整训练协议。此前采用统一 CodeBERT 设置的短程实验留作历史记录。 [原论文协议、运行情况和结果](results/README.md#原论文协议复现) · [官方源码版本](baselines/README.md)
-
-## 未标记数据分布与弱标签
-
-实验使用 512 token、10% 初始标记数据和一轮 BCE 后续训练。ReVeal 与 Devign 复用原有划分和每个种子的 BCE 教师及等预算监督组。CleanVul 读取数据根目录下 `cleanvul/vulnerability_score_{1,2,3,4}.csv`。本轮使用作者的 [Hugging Face 发布版本](https://huggingface.co/datasets/yikun-li/CleanVul/tree/74b2fda1c51eea0f99987df6924ca60c6e9f92d2)。Devign 的清洗数据准备命令见下文。
+使用 Python 3.11、CUDA 和支持 BF16 的单张 GPU。固定依赖见 [requirements.txt](requirements.txt)。将原始 CodeBERT 权重、配置和分词器放在同一目录。脚本从本地加载模型。
 
 ```bash
-pip install -r requirements.txt
-# 仅在尚无对应种子的 BCE 教师及匹配监督组预测时运行前两行
-python -m scripts.run_factorial reveal --bce-reference --seed 42 1234 123456 --output results/factorial_reveal --device cuda:0
-python -m scripts.run_factorial devign --bce-reference --seed 42 1234 123456 --output results/factorial_devign --device cuda:0
-python -m scripts.run_prior reveal --seed 42 1234 123456 --device cuda:0
-python -m scripts.run_prior devign --seed 42 1234 123456 --device cuda:0
-python -m scripts.run_weak --seed 42 1234 123456 --release hf_74b2fda1 --device cuda:0
-python -m scripts.analyze_prior_weak
+python -m pip install -r requirements.txt
+export CODEBERT=/path/to/codebert-base
+export CROSSVUL_DATA=/path/to/datasets
 ```
 
-`--bce-reference` 只生成 BCE 教师和匹配监督组。`run_prior` 默认从 `results/factorial_reveal` 和 `results/factorial_devign` 读取二者。阈值校准和指标由共享评估代码完成。各组的配置、逐样本划分和预测保存在本地运行目录，仓库提供汇总结果。
+按以下相对路径放置数据。仓库提供源行号和标记编号，代码原文由数据持有者在本地准备。
 
-## 数据
+| 数据集 | 相对路径 | 源行号与固定划分 | 训练 / 验证 / 测试 |
+|---|---|---|---:|
+| ReVeal | `reveal/non-vulnerables.json`、`reveal/vulnerables.json` | 按负例、正例顺序拼接，编号从 1 开始。沿用固定随机划分 | 16384 / 1803 / 4547 |
+| Devign | `devign/croft_consistent_unique.json` | 原数据 UID 加 1。保留一致、唯一记录，剔除规范化重复组，按提交分组划分 | 19577 / 2447 / 2447 |
+| DiverseVul | `diversevul/diversevul_20230702.json` | JSONL 行号从 1 开始。沿用提交、CVE、规范化代码隔离划分 | 260534 / 32996 / 32550 |
 
-共享数据根目录为 `/home/PublicData/PHY-data/vul_detect/data`。实验直接读取归档与原始文件。
+Devign 的清洗输入可由 `python -m scripts.prepare_devign /path/to/40838765.zip` 从 Croft 发布包和 `devign/dataset.json` 生成。每个数据集、每个种子共用固定的训练、验证和测试集。`splits/<dataset>/seed<seed>/label{5,10,30}.csv` 严格嵌套，同一预算的正式对照共享编号。PILOT 按其协议只取其中的正例。
 
-| 数据集 | 本地文件 | 漏洞 / 非漏洞 | CWE 和划分 |
-| --- | --- | ---: | --- |
-| ReVeal | `reveal/{vulnerables,non-vulnerables}.json` | 2,240 / 20,494 | JSON 数组，`code`、`hash`、`project`、`size`。只有两个项目，样本文件无 CWE 字段或划分标识。 |
-| DiverseVul | `diversevul/diversevul_20230702.json` | 18,945 / 311,547 | JSONL，函数、标签、项目、提交和 `cwe`。原始正例中 16,109 条有数值型 CWE，覆盖 150 类。按项目与提交连接本地 metadata 后为 16,216 条、151 类。该补充信息来自提交层，本地文件无预定义划分。 |
-| ICVul | `icvul/ICVul-Dataset.zip` | 6,276 / 9,120 | 官方 ZIP 内有五张关系表，无预定义划分。`function_info.csv` 的 `before_change` 决定标签，`hash` 连接修复提交，取该提交的项目、CVE 及数值型 CWE。`NVD-CWE-Other` 等占位值计为未知。 [官方归档](https://drive.google.com/file/d/1Bnnb7kJa8GEfyESIAuGXj2z0g8FvXgRk/view) · [数据论文](https://arxiv.org/abs/2505.08503) |
+## 训练与测试
 
-ICVul 去除 5 条完全重复的函数代码后保留 15,391 条。按项目分组，以种子 42 生成 256 个候选划分，仅按样本数选取最接近 80∶10∶10 的一组。训练、验证、测试分别为 12,209、1,688、1,494 条，三者之间无项目、提交或 CVE 重叠。初始标签按训练类比例分层抽取，每类取约 5%，得到 256 个正例与 354 个负例。
-
-## 历史实验（ICVul CWE 覆盖）
-
-| 组别 | 训练数据 |
-| --- | --- |
-| Supervised | 610 条初始标记样本，同时作为共享教师。 |
-| Random Pseudo-labeling | 初始集加上按教师预测类别分层随机抽取的伪标签。 |
-| Confidence Pseudo-labeling | 初始集加上按教师对其预测标签的概率在各类内排名最前的伪标签。 |
-| Oracle-Correct | 初始集加上按类随机抽取的预测正确样本。 |
-| Oracle-Diverse | 使用 Oracle-Correct 的同一组负例。正例限定为预测正确的样本，逐次最大化新增 CWE 数，再优先选当前计数最小的类型；并列用固定随机顺序。 |
-
-四个扩充组均加入 256 个伪标正例与 354 个伪标负例。Random 和 Confidence 选择函数只接收教师输出、配额和随机种子。真实隐藏标签只用于 Oracle 筛选或事后统计。CWE 用于 Oracle-Diverse 选样和结果分析。模型训练输入为函数文本、可见标签和当前组的伪标签。
-
-五组从同一 CodeBERT 权重和随机种子初始化，使用最多 512 token（含特殊 token）、动态填充、批量 16、AdamW 学习率 `2e-5`，权重衰减 `0.01`，10% 线性 warm-up 和相同的 229 次参数更新。每个模型使用验证集最大 MCC 选定分类阈值；教师的同一个阈值用于生成全部伪标签。测试报告 MCC、F1、Precision、Recall 和梯形积分 PR-AUC。CWE 报告按真正例统计，一个函数可以关联多个 CWE。函数按其最少见的已知 CWE 归入 `unseen`（初始计数 0）、`sparse`（1–2）或 `frequent`（≥3），缺少数值型 CWE 的函数归入 `unknown`。
+从仓库根目录运行。下例使用 ReVeal、10% 标记、种子 42。第一条命令只准备本次标记集和验证集。若已有两个 JSONL 文件，可直接运行训练命令。每行至少含唯一整数 `source_row`、字符串 `code` 和二元整数 `label`。
 
 ```bash
-pip install -r requirements.txt
-python -m scripts.run_icvul --device cuda:0 --output results/icvul_seed42
+export CUDA_VISIBLE_DEVICES=0
+OUT=results/crossvul/reveal/seed42/label10
+python -m scripts.prepare_data reveal --seed 42 --percent 10
+python -u -m scripts.train_crossvul reveal --seed 42 --percent 10 \
+  --train data/reveal/seed42/label10.jsonl --valid data/reveal/valid.jsonl --output "$OUT"
+python -m scripts.prepare_data reveal --test
+python -m scripts.evaluate_crossvul --output "$OUT" --test data/reveal/test.jsonl
+python -m scripts.summarize
 ```
 
-入口默认使用本地 `/home/PublicData/PHY-data/resource/codebert-base`，可用 `--data` 和 `--model` 指定其他本地路径。输出目录需为新路径。每次运行保存配置、逐样本划分、伪标签及审计字段、各组验证和测试预测，以及汇总指标。官方基线的来源、数据格式和训练设置见 [baselines/README.md](baselines/README.md)。
+在 10% 的训练和评价命令中同样加入 `--method within` 可复用本次运行的两个折编码器，用 EA(A)、EB(B) 训练 H 并重新蒸馏。加入 `--method ensemble` 则直接评价本次交叉拟合教师的平均概率。两项消融均先运行相同预算的 CrossVul。普通单编码器 Supervised 采用[正式基线协议](baselines/README.md)。
 
-首轮结果见 [ICVul 动机实验](results/README.md)。
+训练目录包含折成员、配置、编码器用量和每种方法的选模记录。主模型保存在 `crossvul/student/`，可直接用 Transformers 的 `AutoTokenizer` 与 `AutoModelForSequenceClassification` 加载。按 512 token 截断，取二分类 softmax 的正类分量，以 `crossvul/training.json` 的 `selected.threshold` 判定。已完成的记录可复核，权重和中间优化器状态不纳入 Git。独立重训请使用空的输出目录。
 
-## 冷启动与表征不一致实验
+## 协议
 
-```bash
-python -m scripts.run_motivation icvul --output results/icvul_motivation --device cuda:0
-python -m scripts.run_motivation reveal --output results/reveal_motivation --device cuda:0
-python -m scripts.analyze_motivation results/icvul_motivation results/reveal_motivation --output results/motivation_seed42
-```
+| 项目 | 固定设置 |
+|---|---|
+| 初始化与优化 | 原始 CodeBERT，512 token，AdamW，学习率 2e-5，权重衰减 0.01，10% 线性预热再线性衰减，梯度裁剪 1.0 |
+| 每折编码器 | 每步 8 正例、8 负例，按该折真实正负比例加权二元交叉熵 |
+| 共享头 | 每步 16 正例、16 负例，按全部可见标记集的类别先验加权 |
+| 固定监督预算 | 每个编码器和共享头各自更新 359 步，DiverseVul 沿用原监督预算各 2443 步。所有比例相同 |
+| 学生 | 每轮独立洗牌，9 轮连续组批，每步最多 32 条。共 ceil(9 × 标记条数 / 32) 步 |
+| 选择 | 25%、50%、75%、100% 进度评价验证集。PR-AUC 最大者入选，同分选早。阈值最大化验证 MCC |
 
-`--percent 5 10` 或 `--percent 30 100` 可将同一数据集的训练分到不同 GPU，使用不同输出目录，再将各目录交给分析入口。`associations.json` 记录阶段对照的触发条件。如果触发，使用 `--stages` 和包含 10% 教师的已有输出目录运行阶段对照，然后重新汇总。 [实验协议和结果](results/README.md)
+主表只报告锁定检查点和阈值后的独立测试结果。PR-AUC 使用精确率与召回率曲线的梯形积分。Hit@100 为前 100 条中的正例数，边界同分按均匀抽取的期望计数。Recall@1% FPR 是测试 ROC 上误报率不超过 1% 的最高可达召回率，仅作排序诊断。固定阈值的混淆矩阵按 TN、FP、FN、TP 记录。对相同标记种子的结果先做差，再计算平均值和样本标准差。
 
-## BCE 与 SupCon 的两阶段对照
+在本地完成[官方基线环境](baselines/README.md)准备后，`python -u -m scripts.run_paper_queue` 按论文顺序执行全矩阵。队列使用物理卡 0 和 1 分别运行 ReVeal、Devign，DiverseVul 只用物理卡 0。先执行全部九组种子 42，再运行另两个种子、消融、缺失基线和 Devign 诊断。队列会跳过已完成任务，学生在季度检查点续跑。每组测试后更新汇总。仅仓库维护者需要使用 `--publish` 自动提交并推送结果。
 
-Devign 数据目录需要已有原始 `dataset.json` 和由 Croft 复现包生成的 `croft_consistent_unique.json`。仅在清洗交集缺失时执行前两行。
-
-```bash
-curl -fL https://ndownloader.figshare.com/files/40838765 -o /tmp/croft-reproduction.zip
-python -m scripts.prepare_devign /tmp/croft-reproduction.zip
-python -m scripts.run_factorial reveal --device cuda:0 --output results/factorial_reveal
-python -m scripts.run_factorial devign --device cuda:1 --output results/factorial_devign
-python -m scripts.analyze_factorial results/factorial_reveal results/factorial_devign --output results/factorial_summary
-```
-
-`--seed` 可指定其中一个或多个种子。使用相同配置与输出路径再次运行可继续缺失的实验组。 [实验协议和结果](results/README.md)
+`python -m tests.test_crossvul` 检查 27 个标记预算、分层折、采样、蒸馏目标及参数更新。在 CUDA 可用时还用微型随机模型和合成函数检查从训练到独立评价的完整路径。

@@ -1,0 +1,166 @@
+"""Recompute selected CrossVul tests and pair them with verified formal runs."""
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean, stdev
+
+import numpy as np
+
+from src.data import DATASETS, RATES, SEEDS, labels_for, split_ids
+from src.evaluation import CLASSIFICATION_METRICS, measures, validation_threshold
+from src.io_utils import read_csv, read_json, table
+
+ROOT = Path('results')
+METHODS = {'crossvul': 'CrossVul', 'within': 'w/o Cross-Fitting', 'ensemble': 'w/o Distillation'}
+KEYS = (*CLASSIFICATION_METRICS, 'hits_100', 'recall_fpr_1pct')
+BASE = ('Supervised', 'Standard SSL', 'PILOT', 'SSVD')
+TITLES = dict(reveal='ReVeal', devign='Devign', diversevul='DiverseVul')
+
+
+def experiment(dataset, seed, rate, method, parts):
+    out = ROOT/'crossvul'/dataset/f'seed{seed}/label{rate}'
+    folder = out/method
+    if not (folder/'test.json').exists():
+        return
+    cfg = read_json(out/'config.json')
+    train = read_json(folder/'training.json')
+    selection = train['selected']
+    assignments = read_csv(out/'folds.csv')
+    labels = labels_for(dataset, seed, rate)
+    if (len(assignments) != len(labels) or {int(r['source_row']): int(r['label']) for r in assignments} != labels
+            or (cfg['dataset'], cfg['seed'], cfg['percent'], cfg['samples']) != (dataset, seed, rate, len(labels))):
+        raise ValueError(f'Wrong training membership in {out}')
+    if method != 'ensemble':
+        if (not train['reload_exact'] or len(train['validation']) != 4
+                or selection != max(train['validation'], key=lambda r: r['pr_auc'])
+                or train['draws'] != len(labels)*9 or train['steps'] != (9*len(labels)+31)//32):
+            raise ValueError(f'Invalid training or selection record in {folder}')
+    report = read_json(folder/'test.json')
+    for split, record in (('valid', selection), ('test', report)):
+        rows = read_csv(folder/f'{split}.csv')
+        if [int(r['source_row']) for r in rows] != parts[split]:
+            raise ValueError(f'Wrong {split} IDs in {folder}')
+        prob = np.array([float(r['probability']) for r in rows])
+        truth = np.array([int(r['label']) for r in rows])
+        if split == 'valid' and validation_threshold(truth, prob) != selection['threshold']:
+            raise ValueError(f'Wrong threshold in {folder}')
+        for k, value in measures(truth, prob, selection['threshold']).items():
+            if abs(record[k]-value) > 1e-12:
+                raise ValueError(f'Invalid {split} {k} in {folder}')
+    return dict(dataset=dataset, seed=seed, percent=rate, method=METHODS[method], status='complete',
+                **report, training_seconds=train['total_seconds'], peak_mib=train['peak_mib'],
+                selected_step=selection.get('step'), valid_pr_auc=selection['pr_auc'])
+
+
+def baselines():
+    runs = read_csv(ROOT/'formal/seed_runs.csv')
+    identity = ('dataset','seed','percent','method')
+    source = {tuple(r[k] for k in identity): r for r in runs}
+    for row in read_csv(ROOT/'formal/seed_metrics.csv'):
+        if row['view'] != 'test':
+            continue
+        run = source[tuple(row[k] for k in identity)]
+        method = row['method']
+        if row['status'].startswith('teacher_only'):
+            method = 'SSVD teacher only'
+        meta = read_json(Path(run['predictions'].replace('_predictions.csv', '.json')))
+        (tn, fp), (fn, tp) = meta['test']['confusion_matrix']
+        yield dict(dataset=row['dataset'], seed=int(row['seed']), percent=int(row['percent']),
+                   method=method, status=row['status'], n=int(row['n']), positives=int(row['positives']),
+                   **{k: float(row[k]) for k in ('threshold', *KEYS)}, tn=tn, fp=fp, fn=fn, tp=tp,
+                   predicted_positive_rate=(tp+fp)/int(row['n']), training_seconds=run['seconds'],
+                   peak_mib=run['peak_mib'], valid_pr_auc=meta['valid']['pr_auc'])
+
+
+def aggregate(rows, field):
+    groups = defaultdict(list)
+    for row in rows:
+        groups[row['dataset'], row['percent'], row[field]].append(row)
+    result = []
+    for (dataset, rate, method), records in groups.items():
+        seeds = [r['seed'] for r in records]
+        if len(set(seeds)) != len(records):
+            raise ValueError('Duplicate seed')
+        out = dict(dataset=dataset, percent=rate, n_seeds=len(seeds), seeds=','.join(map(str, seeds)))
+        out[field] = method
+        for k in KEYS:
+            values = [r[k] for r in records]
+            out[k] = mean(values)
+            out[k+'_sd'] = stdev(values) if len(values) > 1 else None
+            if field == 'control':
+                out[k+'_wins'] = sum(v > 0 for v in values)
+        result.append(out)
+    return result
+
+
+def render(summary, tests, pairs):
+    index = {(r['dataset'],r['percent'],r['method']): r for r in summary}
+    def cell(r, key):
+        if not r:
+            return '—'
+        return f'{r[key]:.5f}' + (f" ± {r[key+'_sd']:.5f}" if r[key+'_sd'] is not None else '')
+    main = [r for r in tests if r['method']=='CrossVul']
+    progress = sum(r['seed']==42 for r in main)
+    text = ['# CrossVul 独立测试集结果', '',
+            f'主实验完成 {len(main)}/27，种子 42 完成 {progress}/9。'
+            f'两项额外消融完成 {sum(r["method"].startswith("w/o") for r in tests)}/18。', '',
+            '[逐种子、混淆矩阵与成本](per_seed.csv) · [均值与样本标准差](aggregate.csv) · '
+            '[正式基线状态](formal/README.md)', '',
+            '[同种子增量](paired.csv) · [配对汇总](deltas.csv)' if pairs else '第一个主模型完成后开始配对。', '',
+            'PR-AUC 为梯形积分。每项仅汇总有成绩的种子，单次结果不计算标准差。SSVD 仅教师另列。'
+            '表中 — 表示未完成或无有效模型，详细原因见基线状态。', '',
+            '## 主表', '', '| 数据集 | 标记 | 方法 | n | PR-AUC | MCC | F1 | Precision | Recall | ROC-AUC | Hit@100 | Recall@1% FPR |',
+            '|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
+    for dataset in DATASETS:
+        for rate in (*RATES, 100):
+            names = ('Full Supervised',) if rate == 100 else (*BASE, 'SSVD teacher only', 'CrossVul')
+            for method in names:
+                row = index.get((dataset,rate,method))
+                if method == 'SSVD teacher only' and not row:
+                    continue
+                values = [cell(row,k) for k in ('pr_auc','mcc','f1','precision','recall','roc_auc','hits_100','recall_fpr_1pct')]
+                text.append(f"| {TITLES[dataset]} | {rate}% | {method} | {row['n_seeds'] if row else 0} | "+' | '.join(values)+' |')
+    text.extend(['','## 10% 消融', '', '| 数据集 | 方法 | n | PR-AUC | MCC | F1 |','|---|---|---:|---:|---:|---:|'])
+    for dataset in DATASETS:
+        for method in (*METHODS.values(), 'Supervised'):
+            row = index.get((dataset,10,method))
+            text.append(f"| {TITLES[dataset]} | {method} | {row['n_seeds'] if row else 0} | " +
+                        ' | '.join(cell(row,k) for k in ('pr_auc','mcc','f1'))+' |')
+    text.extend(['', '## 同一划分的主方法减对照', '',
+                 '只对两组都有成绩的相同种子做差，随后计算均值和样本标准差。不同种子数的主表均值不能直接相减。', '',
+                 '| 数据集 | 标记 | 对照 | 种子 | Δ PR-AUC | Δ MCC | PR-AUC 提高次数 |','|---|---:|---|---|---:|---:|---:|'])
+    for row in pairs:
+        text.append(f"| {TITLES[row['dataset']]} | {row['percent']}% | {row['control']} | {row['seeds']} | "
+                    f"{cell(row,'pr_auc')} | {cell(row,'mcc')} | {row['pr_auc_wins']}/{row['n_seeds']} |")
+    (ROOT/'README.md').write_text('\n'.join(text)+'\n')
+
+
+def main():
+    rows = list(baselines())
+    for dataset in DATASETS:
+        parts = split_ids(dataset)
+        for rate in RATES:
+            for seed in SEEDS:
+                for method in METHODS if rate == 10 else ('crossvul',):
+                    result = experiment(dataset, seed, rate, method, parts)
+                    if result:
+                        rows.append(result)
+    full = {(r['dataset'],r['percent'],r['seed']): r for r in rows if r['method']=='CrossVul'}
+    pairs = []
+    for row in rows:
+        key = row['dataset'],row['percent'],row['seed']
+        if key in full and row['method'] not in ('CrossVul','SSVD teacher only'):
+            pairs.append(dict(dataset=key[0], percent=key[1], seed=key[2], control=row['method'],
+                              **{k: full[key][k]-row[k] for k in KEYS}))
+    summary = aggregate(rows,'method')
+    contrasts = aggregate(pairs,'control')
+    table(ROOT/'per_seed.csv',rows)
+    table(ROOT/'aggregate.csv',summary)
+    if pairs:
+        table(ROOT/'paired.csv',pairs)
+        table(ROOT/'deltas.csv',contrasts)
+    render(summary, rows, contrasts)
+    print(len(full), 'primary experiments,', len(pairs), 'matched comparisons')
+
+
+if __name__ == '__main__':
+    main()
