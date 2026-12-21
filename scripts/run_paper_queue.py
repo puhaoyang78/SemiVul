@@ -3,6 +3,7 @@ import argparse
 import os
 import subprocess
 import sys
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from fcntl import LOCK_EX, LOCK_NB, flock
@@ -117,18 +118,79 @@ def experiment(dataset, seed, rate, method, gpu, send):
     report(f'Report {method} on {dataset} {rate}% seed {seed}', send)
 
 
-def baseline(dataset, seed, rate, gpu, send):
-    suffix = Path(dataset)/f'seed{seed}'/f'label{rate}'
-    missing = []
-    if not all((ARCHIVE/suffix/f'{name}.json').exists() for name in ('standard','supervised')):
-        missing.append('run_baseline_benchmarks')
-    for name in ('pilot','ssvd'):
-        if not (FORMAL/suffix/name/'usage.json').exists():
-            missing.append('run_formal_'+name)
-    for module in missing:
-        print(datetime.now(timezone.utc), gpu, dataset, rate, seed, module, flush=True)
-        invoke(module, [dataset, '--seed', seed, '--percent', rate], gpu)
-        report(f'Report {module} on {dataset} {rate}% seed {seed}', send, formal=True)
+def pending_baselines():
+    # One invocation trains the shared teacher and both supervised/SSL continuations.
+    modules = {'Supervised':'run_baseline_benchmarks', 'Standard SSL':'run_baseline_benchmarks',
+               'Full Supervised':'run_baseline_benchmarks', 'PILOT':'run_formal_pilot', 'SSVD':'run_formal_ssvd'}
+    jobs = set()
+    for row in read_csv(FORMAL/'seed_runs.csv'):
+        if row['status'] == 'pending':
+            jobs.add((modules[row['method']], row['dataset'], int(row['seed']), int(row['percent'])))
+    def priority(job):
+        module, dataset, seed, rate = job
+        # Start long DiverseVul runs early so short jobs can fill either GPU later.
+        return (module!='run_baseline_benchmarks', rate!=5 if module=='run_baseline_benchmarks' else False,
+                -DATASETS.index(dataset), -rate, seed, module)
+    return sorted(jobs, key=priority)
+
+
+def artifacts(job):
+    module, dataset, seed, rate = job
+    suffix = Path(dataset)/f'seed{seed}'
+    if rate != 100:
+        suffix /= f'label{rate}'
+    if module == 'run_baseline_benchmarks':
+        names = ('full',) if rate==100 else ('supervised','standard')
+        return [ARCHIVE/suffix/f'{name}.json' for name in names]
+    # Includes an official termination without a usable teacher.
+    return [FORMAL/suffix/module.removeprefix('run_formal_')/'usage.json']
+
+
+def active(job):
+    path = artifacts(job)[0].parent/'run.lock'
+    if not path.exists():
+        return False
+    with path.open('a') as lock:
+        try:
+            flock(lock, LOCK_EX | LOCK_NB)
+        except BlockingIOError:
+            return True
+    return False
+
+
+def finish_baseline(job, send):
+    module, dataset, seed, rate = job
+    if not all(p.is_file() for p in artifacts(job)):
+        raise RuntimeError(f'Training exited without a terminal record for {job}')
+    report(f'Report {module} on {dataset} {rate}% seed {seed}', send, formal=True)
+
+
+def watch_baseline(job, send):
+    print('Waiting for active run', job, flush=True)
+    with (artifacts(job)[0].parent/'run.lock').open('a') as lock:
+        flock(lock, LOCK_EX)
+    finish_baseline(job, send)
+
+
+def dispatch(gpu, pending, send):
+    while pending:
+        busy = subprocess.check_output(['nvidia-smi', '-i', str(gpu), '--query-compute-apps=pid',
+                                        '--format=csv,noheader,nounits'], text=True)
+        if busy.strip():
+            sleep(30)
+            continue
+        try:
+            job = pending.popleft()
+        except IndexError:  # The other worker took the last job while this GPU was checked.
+            return
+        module, dataset, seed, rate = job
+        if active(job):
+            watch_baseline(job, send)
+            continue
+        if not all(p.is_file() for p in artifacts(job)):
+            print(datetime.now(timezone.utc), gpu, dataset, rate, seed, module, flush=True)
+            invoke(module, [dataset, '--seed', seed, '--percent', rate], gpu)
+        finish_baseline(job, send)
 
 
 def run_models(seeds, send):
@@ -148,24 +210,43 @@ def remaining_models(send):
     report('Complete all matched 10% ablations on GPU 0', send)
 
 
-def remaining_baselines(send):
-    for dataset in DATASETS:
-        for seed in SEEDS:
-            for rate in (10, 5, 30):
-                baseline(dataset, seed, rate, 1, send)
-            if not (ARCHIVE/dataset/f'seed{seed}/full.json').is_file():
-                invoke('run_baseline_benchmarks', [dataset, '--seed', seed, '--percent', 100], 1)
-                report(f'Report full supervision on {dataset} seed {seed}', send, formal=True)
-    report('Complete formal baseline runs on GPU 1', send, formal=True)
+def remaining_baselines(send, gpus=(1,)):
+    pending, running = deque(), []
+    for job in pending_baselines():
+        (running if active(job) else pending).append(job)
+    print('Formal queue', len(pending), 'pending,', len(running), 'already running', flush=True)
+    with ThreadPoolExecutor(max_workers=len(gpus)+len(running)) as pool:
+        jobs = [pool.submit(watch_baseline, job, send) for job in running]
+        jobs.extend(pool.submit(dispatch, gpu, pending, send) for gpu in gpus)
+        for job in jobs:
+            job.result()
+
+
+def final_tables(send):
+    invoke('analyze_formal')
+    invoke('summarize')
+    invoke('analyze_devign')
+    if send:
+        publish('Report all formal comparisons and Devign diagnostics',
+                [*result_files(), *baseline_files(), *(RESULTS/'devign').glob('*.csv')])
+    print('Completed the paper matrix', flush=True)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--publish', action='store_true')
+    parser.add_argument('--baselines-only', action='store_true',
+                        help='Use both GPUs to finish formal baselines without launching CrossVul')
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
-    with (ROOT/'queue.lock').open('a') as lock:
+    with (FORMAL/'queue.lock').open('a') as lock:
         flock(lock, LOCK_EX | LOCK_NB)
+        if args.baselines_only:
+            remaining_baselines(args.publish, (0, 1))
+            final_tables(args.publish)
+            return
+        paper_lock = (ROOT/'queue.lock').open('a')
+        flock(paper_lock, LOCK_EX | LOCK_NB)
         run_models(SEEDS[:1], args.publish)
         invoke('summarize')
         first = [r for r in read_csv(RESULTS/'per_seed.csv') if r['seed']=='42' and r['method']=='CrossVul']
@@ -178,13 +259,7 @@ def main():
             jobs = [pool.submit(worker, args.publish) for worker in (remaining_models, remaining_baselines)]
             for job in jobs:
                 job.result()
-        invoke('analyze_formal')
-        invoke('summarize')
-        invoke('analyze_devign')
-        if args.publish:
-            publish('Report all formal comparisons and Devign diagnostics',
-                    [*result_files(), *baseline_files(), *(RESULTS/'devign').glob('*.csv')])
-        print('Completed the paper matrix', flush=True)
+        final_tables(args.publish)
 
 
 if __name__ == '__main__':

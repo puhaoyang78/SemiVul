@@ -1,5 +1,6 @@
 """Supervised and confidence-based Standard SSL. PILOT and SSVD have separate official runners."""
 import argparse
+from fcntl import LOCK_EX, LOCK_NB, flock
 from math import ceil
 from time import perf_counter
 
@@ -149,4 +150,10 @@ if __name__ == '__main__':
     parser.add_argument('--seed', type=int, choices=SEEDS, required=True)
     parser.add_argument('--percent', type=int, choices=(*RATES, 100), required=True)
     args = parser.parse_args()
-    run(args.dataset, args.seed, args.percent, torch.device('cuda:0'))
+    folder = ARCHIVE/args.dataset/f'seed{args.seed}'
+    if args.percent != 100:
+        folder /= f'label{args.percent}'
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder/'run.lock').open('a') as lock:
+        flock(lock, LOCK_EX | LOCK_NB)
+        run(args.dataset, args.seed, args.percent, torch.device('cuda:0'))

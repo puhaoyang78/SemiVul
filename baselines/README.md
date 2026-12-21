@@ -18,6 +18,8 @@ python -m pip install --target "$PILOT_RUNTIME" --no-deps transformers==4.30.2 t
 
 ## 训练
 
+主实验和消融结束后，可用 `python -u -m scripts.run_paper_queue --baselines-only` 在两张卡上补齐基线。队列按 `results/formal/seed_runs.csv` 中的待完成状态分派，每次启动前核对磁盘记录和进程占用。优先执行 5% 的 Supervised 与 Standard SSL，两者在同一任务中共用教师。随后由空闲卡领取 PILOT 或 SSVD。任务锁保护正在执行的训练，SSVD 正常退出但无教师检查点的记录也视为已完成。两张卡共享一个汇总和发布流程。维护者加 `--publish` 可在每次完成后提交并核对远端。
+
 以下示例指定一张空闲卡。每个命令对应一个划分和预算。论文使用的标记预算为 5%、10%、30%，另有使用全部训练标签的参考组。
 
 ```bash
