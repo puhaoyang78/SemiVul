@@ -6,7 +6,7 @@
 
 <!-- formal tables -->
 
-共 117 组，39 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
+共 117 组，37 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
 
 | 数据集 | 标记 | 方法 | 有成绩种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -37,8 +37,8 @@
 | Devign | 30% | SSVD | 0/3 | — | — | — | — | — | — |
 | Devign | 30% | SSVD（仅教师） | 1/3 | 0.2581 | 0.2243 | 0.9660 | 0.1269 | 0.5825 | 0.5912 |
 | Devign | 100% | Full Supervised | 3/3 | 0.2625 ± 0.0049 | 0.2143 ± 0.0067 | 1.0000 ± 0.0000 | 0.1200 ± 0.0042 | 0.6241 ± 0.0094 | 0.6387 ± 0.0064 |
-| DiverseVul | 5% | Supervised | 1/3 | 0.1511 | 0.1882 | 0.1140 | 0.5399 | 0.6991 | 0.1171 |
-| DiverseVul | 5% | Standard SSL | 1/3 | 0.1566 | 0.1919 | 0.1163 | 0.5481 | 0.7081 | 0.1240 |
+| DiverseVul | 5% | Supervised | 2/3 | 0.1554 ± 0.0060 | 0.1904 ± 0.0030 | 0.1150 ± 0.0014 | 0.5533 ± 0.0189 | 0.7060 ± 0.0099 | 0.1229 ± 0.0082 |
+| DiverseVul | 5% | Standard SSL | 2/3 | 0.1579 ± 0.0019 | 0.1934 ± 0.0022 | 0.1177 ± 0.0020 | 0.5432 ± 0.0070 | 0.7132 ± 0.0072 | 0.1256 ± 0.0023 |
 | DiverseVul | 5% | PILOT | 1/3 | 0.1460 | 0.1837 | 0.1104 | 0.5459 | 0.7043 | 0.1112 |
 | DiverseVul | 5% | SSVD | 0/3 | — | — | — | — | — | — |
 | DiverseVul | 10% | Supervised | 3/3 | 0.1853 ± 0.0087 | 0.2176 ± 0.0080 | 0.1367 ± 0.0067 | 0.5344 ± 0.0228 | 0.7411 ± 0.0068 | 0.1610 ± 0.0047 |
@@ -82,8 +82,6 @@
 | DiverseVul | 5% | 42 | SSVD | no_teacher_checkpoint | 0 |
 | DiverseVul | 10% | 42 | SSVD | no_teacher_checkpoint | 0 |
 | DiverseVul | 30% | 42 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 5% | 1234 | Supervised | pending | — |
-| DiverseVul | 5% | 1234 | Standard SSL | pending | — |
 | DiverseVul | 5% | 1234 | PILOT | pending | — |
 | DiverseVul | 5% | 1234 | SSVD | pending | — |
 | DiverseVul | 10% | 1234 | PILOT | pending | — |
