@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 from collections import deque
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from fcntl import LOCK_EX, LOCK_NB, flock
 from pathlib import Path
@@ -147,9 +147,16 @@ def artifacts(job):
 
 
 def active(job):
-    path = artifacts(job)[0].parent/'run.lock'
-    if not path.exists():
+    files = artifacts(job)
+    path = files[0].parent/'run.lock'
+    if all(p.is_file() for p in files) or not path.exists():
         return False
+    # A GlusterFS advisory lock alone can disagree with live descriptors on this host.
+    owners = subprocess.run(['fuser', '-s', str(path)])
+    if owners.returncode == 0:
+        return True
+    if owners.returncode != 1:
+        owners.check_returncode()
     with path.open('a') as lock:
         try:
             flock(lock, LOCK_EX | LOCK_NB)
@@ -167,8 +174,10 @@ def finish_baseline(job, send):
 
 def watch_baseline(job, send):
     print('Waiting for active run', job, flush=True)
-    with (artifacts(job)[0].parent/'run.lock').open('a') as lock:
-        flock(lock, LOCK_EX)
+    # The runner atomically writes its terminal record before releasing the lock.
+    # A waiter must not claim the training lock, even during a scheduler handover.
+    while active(job):
+        sleep(30)
     finish_baseline(job, send)
 
 
@@ -218,7 +227,9 @@ def remaining_baselines(send, gpus=(1,)):
     with ThreadPoolExecutor(max_workers=len(gpus)+len(running)) as pool:
         jobs = [pool.submit(watch_baseline, job, send) for job in running]
         jobs.extend(pool.submit(dispatch, gpu, pending, send) for gpu in gpus)
-        for job in jobs:
+        for job in as_completed(jobs):
+            if job.exception() is not None:
+                print('Queue worker failed:', repr(job.exception()), file=sys.stderr, flush=True)
             job.result()
 
 
