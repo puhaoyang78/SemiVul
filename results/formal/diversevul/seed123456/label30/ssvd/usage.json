@@ -1,0 +1,19 @@
+{
+  "status": "no_teacher_checkpoint",
+  "stages": [
+    {
+      "stage": "teacher",
+      "seconds": 39163.023462466896,
+      "epochs": 34,
+      "updates": 102238,
+      "batches": 102238,
+      "saves": 0,
+      "max_f1": 0.0,
+      "max_acc": 0.0
+    }
+  ],
+  "checkpoint": null,
+  "peak_mib": 18293.94970703125,
+  "updates": 102238,
+  "seconds": 39163.023462466896
+}

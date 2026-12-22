@@ -1,0 +1,55 @@
+{
+  "comment": "SSVD(LineVul)",
+  "data": {
+    "max_seq_len": 512,
+    "ssl_data_path": "",
+    "label_rate": 0.3,
+    "slice": "diversevul",
+    "ckpt_path": "results/formal/diversevul/seed123456/label30/ssvd",
+    "teacher_path": ""
+  },
+  "train": {
+    "transformers_model_name": "/home/PublicData/PHY-data/resource/codebert-base",
+    "emb_dim": 768,
+    "epoch_stop_patience": 30,
+    "self_train_patience": 5,
+    "self_train_max_epoch": 15,
+    "patience_delta": 0.005,
+    "random_seed": 123456,
+    "batch_size": 26,
+    "label_batch_size": 6,
+    "eval_batch_size": 48,
+    "bert_lr": 5e-05,
+    "lstm_emb_lr": 5e-05,
+    "finetune_lr": 5e-05,
+    "stopper_mode": "f1acc",
+    "weight_decay": 1e-08
+  },
+  "loss": {
+    "coef_teacher": 0.0,
+    "coef_student": 0.75,
+    "contrastive_type": "ssvd_trip",
+    "ssvd_trip_alpha": 0.1,
+    "focal_alpha": 0.15,
+    "PHuber_tau": 10,
+    "loss_type": "NRCE",
+    "BPH_k": 0.1,
+    "uncertainty": false,
+    "balanced_beta": 0.9999,
+    "label_class_loss": true
+  },
+  "sampling": {
+    "sampling_scheme": "IG_class",
+    "mc_dropout_iters": 20,
+    "sampling_rate": 0.25,
+    "eval_pool_size": 8000
+  },
+  "positive_labels": 4407,
+  "negative_labels": 73753,
+  "teacher_loss": "CE",
+  "versions": {
+    "torch": "2.9.1",
+    "transformers": "4.57.3",
+    "scikit-learn": "1.8.0"
+  }
+}
