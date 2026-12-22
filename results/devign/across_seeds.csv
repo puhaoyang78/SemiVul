@@ -1,4 +1,16 @@
 method,percent,subset,n,positives,median_characters,median_lines,projects,commits
+Supervised,5,high_tp,104,104,1242.0,60.0,"{""FFmpeg"": 52, ""qemu"": 52}",89
+Supervised,5,high_fp,37,0,2431.0,149.0,"{""FFmpeg"": 12, ""qemu"": 25}",29
+Supervised,5,high_other_positive,1015,1015,1003.0,65.0,"{""FFmpeg"": 455, ""qemu"": 560}",559
+Supervised,5,top100_tp,35,35,1702.0,40.0,"{""FFmpeg"": 16, ""qemu"": 19}",32
+Supervised,5,top100_fp,0,0,,,{},0
+Supervised,5,top100_other_positive,1084,1084,1022.5,65.0,"{""FFmpeg"": 491, ""qemu"": 593}",602
+Standard SSL,5,high_tp,92,92,1155.5,50.5,"{""FFmpeg"": 44, ""qemu"": 48}",82
+Standard SSL,5,high_fp,21,0,2723.0,167.0,"{""FFmpeg"": 6, ""qemu"": 15}",18
+Standard SSL,5,high_other_positive,1027,1027,1029.0,65.0,"{""FFmpeg"": 463, ""qemu"": 564}",558
+Standard SSL,5,top100_tp,49,49,1670.0,40.0,"{""FFmpeg"": 21, ""qemu"": 28}",45
+Standard SSL,5,top100_fp,0,0,,,{},0
+Standard SSL,5,top100_other_positive,1070,1070,1005.5,65.0,"{""FFmpeg"": 486, ""qemu"": 584}",590
 Supervised,10,high_tp,99,99,1003.0,42.0,"{""FFmpeg"": 36, ""qemu"": 63}",85
 Supervised,10,high_fp,5,0,685.0,41.0,"{""qemu"": 5}",5
 Supervised,10,high_other_positive,1020,1020,1069.5,67.0,"{""FFmpeg"": 471, ""qemu"": 549}",554
@@ -53,6 +65,18 @@ w/o Distillation,10,high_other_positive,1119,1119,1039.0,65.0,"{""FFmpeg"": 507,
 w/o Distillation,10,top100_tp,58,58,1374.0,33.5,"{""FFmpeg"": 25, ""qemu"": 33}",52
 w/o Distillation,10,top100_fp,0,0,,,{},0
 w/o Distillation,10,top100_other_positive,1061,1061,1016.0,66.0,"{""FFmpeg"": 482, ""qemu"": 579}",584
+Direct CF-KD,10,high_tp,47,47,1702.0,40.0,"{""FFmpeg"": 22, ""qemu"": 25}",42
+Direct CF-KD,10,high_fp,0,0,,,{},0
+Direct CF-KD,10,high_other_positive,1072,1072,1004.0,65.0,"{""FFmpeg"": 485, ""qemu"": 587}",592
+Direct CF-KD,10,top100_tp,55,55,1408.0,35.0,"{""FFmpeg"": 26, ""qemu"": 29}",50
+Direct CF-KD,10,top100_fp,1,0,2295.0,101.0,"{""qemu"": 1}",1
+Direct CF-KD,10,top100_other_positive,1064,1064,1011.0,65.0,"{""FFmpeg"": 481, ""qemu"": 583}",587
+w/o Head Freezing,10,high_tp,0,0,,,{},0
+w/o Head Freezing,10,high_fp,0,0,,,{},0
+w/o Head Freezing,10,high_other_positive,1119,1119,1039.0,65.0,"{""FFmpeg"": 507, ""qemu"": 612}",624
+w/o Head Freezing,10,top100_tp,65,65,1140.0,32.0,"{""FFmpeg"": 28, ""qemu"": 37}",59
+w/o Head Freezing,10,top100_fp,0,0,,,{},0
+w/o Head Freezing,10,top100_other_positive,1054,1054,1033.0,67.0,"{""FFmpeg"": 479, ""qemu"": 575}",578
 CrossVul,30,high_tp,63,63,1171.0,31.0,"{""FFmpeg"": 27, ""qemu"": 36}",57
 CrossVul,30,high_fp,0,0,,,{},0
 CrossVul,30,high_other_positive,1056,1056,1031.5,67.0,"{""FFmpeg"": 480, ""qemu"": 576}",579

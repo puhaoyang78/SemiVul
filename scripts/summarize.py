@@ -153,6 +153,8 @@ def render(summary, tests, pairs):
         return f'{r[key]:.5f}' + (f" ± {r[key+'_sd']:.5f}" if r[key+'_sd'] is not None else '')
     main = [r for r in tests if r['method']=='CrossVul']
     progress = sum(r['seed']==42 for r in main)
+    columns = ('pr_auc','mcc','f1','precision','recall','roc_auc','hits_100','recall_fpr_1pct')
+    header = 'n | PR-AUC | MCC | F1 | Precision | Recall | ROC-AUC | Hit@100 | Recall@1% FPR |'
     text = ['# CrossVul 独立测试集结果', '',
             f'主实验完成 {len(main)}/27，种子 42 完成 {progress}/9。'
             f'三项额外消融完成 {sum(r["method"].startswith("w/o") for r in tests)}/27。'
@@ -162,7 +164,7 @@ def render(summary, tests, pairs):
             '[同种子增量](paired.csv) · [配对汇总](deltas.csv)' if pairs else '第一个主模型完成后开始配对。', '',
             'PR-AUC 为梯形积分。每项仅汇总有成绩的种子，单次结果不计算标准差。SSVD 仅教师另列。'
             '表中 — 表示未完成或无有效模型，详细原因见基线状态。', '',
-            '## 主表', '', '| 数据集 | 标记 | 方法 | n | PR-AUC | MCC | F1 | Precision | Recall | ROC-AUC | Hit@100 | Recall@1% FPR |',
+            '## 主表', '', '| 数据集 | 标记 | 方法 | '+header,
             '|---|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|']
     for dataset in DATASETS:
         for rate in (*RATES, 100):
@@ -173,14 +175,14 @@ def render(summary, tests, pairs):
                 row = index.get((dataset,rate,method))
                 if method == 'SSVD teacher only' and not row:
                     continue
-                values = [cell(row,k) for k in ('pr_auc','mcc','f1','precision','recall','roc_auc','hits_100','recall_fpr_1pct')]
+                values = [cell(row,k) for k in columns]
                 text.append(f"| {TITLES[dataset]} | {rate}% | {method} | {row['n_seeds'] if row else 0} | "+' | '.join(values)+' |')
-    text.extend(['','## 10% 消融', '', '| 数据集 | 方法 | n | PR-AUC | MCC | F1 |','|---|---|---:|---:|---:|---:|'])
+    text.extend(['','## 10% 消融', '', '| 数据集 | 方法 | '+header,'|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|'])
     for dataset in DATASETS:
         for method in ('CrossVul', METHODS['within'], METHODS['ensemble'], METHODS['unfrozen'], 'Supervised'):
             row = index.get((dataset,10,method))
             text.append(f"| {TITLES[dataset]} | {method} | {row['n_seeds'] if row else 0} | " +
-                        ' | '.join(cell(row,k) for k in ('pr_auc','mcc','f1'))+' |')
+                        ' | '.join(cell(row,k) for k in columns)+' |')
     text.extend(['', '## 同一划分的主方法减对照', '',
                  '只对两组都有成绩的相同种子做差，随后计算均值和样本标准差。不同种子数的主表均值不能直接相减。', '',
                  '| 数据集 | 标记 | 对照 | 种子 | Δ PR-AUC | Δ MCC | PR-AUC 提高次数 |','|---|---:|---|---|---:|---:|---:|'])
