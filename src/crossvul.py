@@ -82,9 +82,9 @@ def head_inputs(left, right, in_a, *, within=False):
 
 
 def readout(head, x):
-    # Frozen head in evaluation mode. Neither dropout layer is active.
+    # Keep both dropout layers off, including when the student head is trainable.
     if head.training:
-        raise ValueError('Expected a frozen evaluation head')
+        raise ValueError('Expected a head in evaluation mode')
     hidden = torch.tanh(head.dense(x))
     return head.out_proj(hidden).float(), hidden.float()
 
@@ -102,10 +102,13 @@ def targets(head, left, right, config, device):
     return torch.cat(probability), torch.cat(representation)
 
 
-def student_from_head(config, head, device):
+def student_from_head(config, head, device, *, train_head=False):
     net = initialize(config['model'], config['seed'], device)
-    net.classifier.load_state_dict(head.state_dict())
-    net.classifier.requires_grad_(False).eval()
+    if head is not None:
+        net.classifier.load_state_dict(head.state_dict())
+    elif not train_head:
+        raise ValueError('A fresh head must be trainable')
+    net.classifier.requires_grad_(train_head).eval()
     return net
 
 
@@ -115,7 +118,8 @@ def distillation_step(net, batch, probability, representation, bf16):
         x = net.roberta(**batch).last_hidden_state[:, 0]
         logits, hidden = readout(net.classifier, x)
     soft = torch.stack([1-probability, probability], dim=1)
-    return F.kl_div(logits.log_softmax(1), soft, reduction='batchmean'), F.mse_loss(hidden, representation)
+    kl = F.kl_div(logits.log_softmax(1), soft, reduction='batchmean')
+    return kl, None if representation is None else F.mse_loss(hidden, representation)
 
 
 def student_batches(n, seed):

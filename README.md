@@ -70,7 +70,26 @@ python -m scripts.evaluate_crossvul --output "$OUT" --test data/reveal/test.json
 python -m scripts.summarize
 ```
 
-在 10% 的训练和评价命令中同样加入 `--method within` 可复用本次运行的两个折编码器，用 EA(A)、EB(B) 训练 H 并重新蒸馏。加入 `--method ensemble` 则直接评价本次交叉拟合教师的平均概率。两项消融均先运行相同预算的 CrossVul。普通单编码器 Supervised 采用[正式基线协议](baselines/README.md)。
+### 10% 对照与消融
+
+在训练和评价命令中使用相同的 `--method`。各组共用同一预算下的两个折编码器和折划分。普通单编码器 Supervised 采用[正式基线协议](baselines/README.md)。
+
+| 参数 | 方法 | 训练与推理 |
+|---|---|---|
+| `crossvul` | CrossVul | 训练折外共享头，蒸馏时冻结该头 |
+| `direct` | Direct CF-KD | 用 EB 和其原始头为 A 预测，用 EA 和其原始头为 B 预测。新学生从原始 CodeBERT 和随机初始化的可训练分类头开始，只计算 KL |
+| `within` | w/o Cross-Fitting | 改用 EA(A)、EB(B) 训练共享头并重新蒸馏 |
+| `ensemble` | w/o Distillation | 直接使用两个冻结编码器和折外共享头的平均概率 |
+| `unfrozen` | w/o Head Freezing | 继承同一个折外共享头，允许学生编码器和头共同更新。教师、KL 与 MSE 目标都保持不变 |
+
+Direct CF-KD 借鉴 Enhanced KD 的交叉拟合思路，作为本文设计的直接对照，不代表完整复现。它不使用共享分类头或表征损失。所有学生保持分类头 Dropout 关闭，均不额外计算真实标签损失。使用共享头的消融先完成相应的 CrossVul 训练。
+
+已有九组 10% 的正式权重、标记和验证文件及独立测试文件后，可用下列命令集中运行两个学生对照。它只补齐 `direct` 和 `unfrozen`，在各自选模完成后才评价测试集。两组的实际损失权重、头部初始化与参数更新记录位于对应目录的 `training.json`。Direct CF-KD 的 `targets.csv` 逐条记录教师来源和折外概率。
+
+```bash
+CUDA_VISIBLE_DEVICES=0 python -u -m scripts.run_student_controls
+python -m scripts.summarize
+```
 
 训练目录包含折成员、配置、编码器用量和每种方法的选模记录。主模型保存在 `crossvul/student/`，可直接用 Transformers 的 `AutoTokenizer` 与 `AutoModelForSequenceClassification` 加载。按 512 token 截断，取二分类 softmax 的正类分量，以 `crossvul/training.json` 的 `selected.threshold` 判定。已完成的记录可复核，权重和中间优化器状态不纳入 Git。独立重训请使用空的输出目录。
 
@@ -89,4 +108,4 @@ python -m scripts.summarize
 
 在本地完成[官方基线环境](baselines/README.md)准备后，`python -u -m scripts.run_paper_queue` 按论文顺序执行全矩阵。所有 CrossVul 主实验和消融在物理卡 0 串行执行。物理卡 1 专用于正式基线。先完成全部九组种子 42 的主实验，再并行运行其他种子的主实验与消融、缺失基线。最后汇总 Devign 诊断。队列会跳过已完成任务，学生在季度检查点续跑。每组测试后更新汇总。仅仓库维护者需要使用 `--publish` 自动提交并推送结果。
 
-`python -m tests.test_crossvul` 检查 27 个标记预算、分层折、采样、蒸馏目标及参数更新。在 CUDA 可用时还用微型随机模型和合成函数检查从训练到独立评价的完整路径。
+`python -m tests.test_crossvul` 检查 27 个标记预算、分层折、采样、原始分支头的折外预测、蒸馏目标及参数更新。在 CUDA 可用时还用微型随机模型和合成函数检查从训练到独立评价的完整路径。

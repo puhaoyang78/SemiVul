@@ -8,11 +8,11 @@ import torch
 from transformers import AutoTokenizer, RobertaConfig, RobertaForSequenceClassification
 
 from scripts.evaluate_crossvul import evaluate
-from scripts.train_crossvul import fit
+from scripts.train_crossvul import METHODS, direct_targets, fit
 from src.crossvul import configuration, distillation_step, folds, head_inputs, student_batches, student_from_head, targets
 from src.data import CODEBERT, DATASETS, RATES, SEEDS, labels_for, split_ids
 from src.io_utils import read_csv, read_json
-from src.model import initialize, schedule, update
+from src.model import encode, initialize, schedule, update
 
 
 def check_splits():
@@ -62,6 +62,33 @@ def check_targets(model):
     assert any(not torch.equal(v, original['roberta.'+k]) for k, v in student.roberta.state_dict().items())
     assert not student.classifier.training
     print('OOF and within-fold routing, probability and hidden targets, frozen head and encoder updates verified')
+    for shared in [head, None]:
+        net = student_from_head(cfg, shared, device, train_head=True)
+        if shared is not None:
+            for init, weight in zip(net.classifier.parameters(), head.parameters(), strict=True):
+                torch.testing.assert_close(init, weight, rtol=0, atol=0)
+        optimizer, scheduler = schedule(net, dict(cfg['student'], warmup_steps=0))
+        before = [p.detach().clone() for p in net.classifier.parameters()]
+        kl, mse = distillation_step(net, dict(input_ids=ids, attention_mask=torch.ones_like(ids)), p,
+                                    h if shared is not None else None, False)
+        assert (mse is None) == (shared is None)
+        update(net, kl if mse is None else kl+mse, optimizer, scheduler)
+        assert not net.classifier.training and net.roberta.training
+        assert all(param.requires_grad and param.grad is not None for param in net.classifier.parameters())
+        assert any(not torch.equal(old, param) for old, param in zip(before, net.classifier.parameters(), strict=True))
+    # Deliberately distinct original heads make a swapped branch or a shared head observable.
+    tokenizer = AutoTokenizer.from_pretrained(model, local_files_only=True)
+    tokens = ids.tolist()
+    expected = torch.empty(len(ids))
+    for branch, mask, bias in [('EA',~a,1.), ('EB',a,-1.)]:
+        with torch.no_grad():
+            teacher.classifier.out_proj.bias[1] = bias
+        teacher.save_pretrained(model/branch)
+        expected[mask] = encode(teacher, tokenizer, tokens, np.flatnonzero(mask), 128, device, False)
+    actual = direct_targets(model, cfg, tokenizer, tokens, a, device)
+    torch.testing.assert_close(actual, expected, atol=0, rtol=0)
+    assert actual[a].max() < actual[~a].min()
+    print('Original opposite heads, KL-only training and both trainable dropout-free heads verified')
 
 
 def smoke(root, model):
@@ -74,7 +101,7 @@ def smoke(root, model):
     make(train, 0, 16)
     make(valid, 16, 8)
     out = root/'run'
-    for method in ('crossvul', 'within', 'ensemble'):
+    for method in METHODS:
         fit(out, 'reveal', 10, 42, model, train, valid, method, device)
         result = read_json(out/method/'training.json')
         if method != 'ensemble':
@@ -82,11 +109,11 @@ def smoke(root, model):
             assert result['selected'] == max(result['validation'], key=lambda r: r['pr_auc'])
     test = root/'test.jsonl'
     make(test, 24, 8)
-    for method in ('crossvul', 'within', 'ensemble'):
+    for method in METHODS:
         evaluate(out, method, test, device)
         assert len(read_csv(out/method/'test.csv')) == 8
         assert read_json(out/method/'test.json')['threshold'] == read_json(out/method/'training.json')['selected']['threshold']
-    print('Three end-to-end synthetic runs passed. Test file created only after all selections.')
+    print('All synthetic runs passed. Test file created only after all selections.')
 
 
 if __name__ == '__main__':

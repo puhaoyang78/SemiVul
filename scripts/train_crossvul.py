@@ -18,7 +18,7 @@ from src.io_utils import protocol, read_csv, read_json, write_csv, write_json
 from src.model import encode, initialize, pad, predict, schedule, tokenize, update
 
 ROOT = Path('results/crossvul')
-METHODS = ('crossvul', 'within', 'ensemble')
+METHODS = ('crossvul', 'within', 'ensemble', 'direct', 'unfrozen')
 
 
 @contextmanager
@@ -73,14 +73,30 @@ def representations(out, config, tokenizer, tokens, device):
     return matrices
 
 
-def distill(out, config, head, q, hidden, tokenizer, tokens, valid, validation, device):
+@torch.inference_mode()
+def direct_targets(out, config, tokenizer, tokens, in_a, device):
+    # Keep the original branch classifiers. Neither teacher predicts its own training fold.
+    q = torch.full((len(tokens),), float('nan'))
+    for branch, mask in [('EA', ~in_a), ('EB', in_a)]:
+        ids = np.flatnonzero(mask)
+        model = initialize(out/branch, config['seed'], device).eval().requires_grad_(False)
+        q[ids] = encode(model, tokenizer, tokens, ids, config['eval_batch_size'], device, config['bf16'])
+        del model
+    if not torch.isfinite(q).all():
+        raise ValueError('Incomplete out-of-fold targets')
+    return q
+
+
+def distill(out, config, head, q, hidden, tokenizer, tokens, valid, validation, device, *, train_head=False):
     cfg = config['student']
-    net = student_from_head(config, head, device)
-    optimizer, scheduler = schedule(net.roberta, cfg)
+    net = student_from_head(config, head, device, train_head=train_head)
+    initial = [p.detach().cpu().clone() for p in net.classifier.parameters()]
+    optimized = net if train_head else net.roberta
+    optimizer, scheduler = schedule(optimized, cfg)
     checkpoints = {ceil(cfg['steps']*k/4) for k in range(1, 5)}
     order = student_batches(len(tokens), config['seed'])
-    if len(order) != cfg['steps'] or any(p.requires_grad for p in net.classifier.parameters()):
-        raise ValueError('Invalid student budget or trainable shared head')
+    if len(order) != cfg['steps'] or any(p.requires_grad != train_head for p in net.classifier.parameters()):
+        raise ValueError('Invalid student budget or head update policy')
     history, start_step, elapsed = [], 0, 0.
     resume = out/'resume.pt'
     if resume.exists():
@@ -96,10 +112,12 @@ def distill(out, config, head, q, hidden, tokenizer, tokens, valid, validation, 
     start = perf_counter()
     for step, ids in enumerate(order[start_step:], start_step+1):
         batch = pad(tokenizer, tokens, ids, device)
-        kl, mse = distillation_step(net, batch, q[ids].to(device), hidden[ids].to(device), config['bf16'])
-        update(net.roberta, kl+mse, optimizer, scheduler)
+        target = hidden[ids].to(device) if hidden is not None else None
+        kl, mse = distillation_step(net, batch, q[ids].to(device), target, config['bf16'])
+        update(optimized, kl if mse is None else kl+mse, optimizer, scheduler)
         if step % 100 == 0 or step in checkpoints:
-            print('student', step, '/', cfg['steps'], 'KL', kl.item(), 'MSE', mse.item(), flush=True)
+            print('student', step, '/', cfg['steps'], 'KL', kl.item(),
+                  *(() if mse is None else ('MSE', mse.item())), flush=True)
         if step not in checkpoints:
             continue
         scores = predict(net, tokenizer, validation, range(len(valid)), config['eval_batch_size'], device, config['bf16'])
@@ -116,14 +134,20 @@ def distill(out, config, head, q, hidden, tokenizer, tokens, valid, validation, 
                             cpu_rng=torch.get_rng_state(), cuda_rng=torch.cuda.get_rng_state(device)), out/'resume.tmp')
             (out/'resume.tmp').replace(resume)
     best = max(history, key=lambda r: r['pr_auc'])
-    del net, optimizer, scheduler
+    del net, optimized, optimizer, scheduler
     net = initialize(out/'student', config['seed'], device).eval()
-    for value, original in zip(net.classifier.parameters(), head.parameters(), strict=True):
-        torch.testing.assert_close(value, original, atol=0, rtol=0)
+    changed = any(not torch.equal(p.detach().cpu(), orig)
+                  for p, orig in zip(net.classifier.parameters(), initial, strict=True))
+    if changed != train_head:
+        raise ValueError('Selected classifier does not match the head update policy')
     scores = predict(net, tokenizer, validation, range(len(valid)), config['eval_batch_size'], device, config['bf16'])
     np.testing.assert_array_equal(scores, [float(r['probability']) for r in read_csv(out/'valid.csv')])
-    return dict(selected=best, validation=history, reload_exact=True, seconds=elapsed+perf_counter()-start,
-                steps=len(order), draws=sum(map(len, order)))
+    record = dict(selected=best, validation=history, reload_exact=True, seconds=elapsed+perf_counter()-start,
+                  steps=len(order), draws=sum(map(len, order)))
+    if train_head:
+        record.update(student=dict(cfg, mse=float(hidden is not None)), head_updated=changed, head_dropout=False,
+                      head_initialization='fresh' if head is None else 'shared')
+    return record
 
 
 def fit(out, dataset, rate, seed, source, train_file, valid_file, method, device):
@@ -147,7 +171,7 @@ def fit(out, dataset, rate, seed, source, train_file, valid_file, method, device
     folder.mkdir(exist_ok=True)
     if (folder/'training.json').exists():
         return
-    if method != 'crossvul' and not (out/'crossvul/training.json').exists():
+    if method in ('ensemble','within','unfrozen') and not (out/'crossvul/training.json').exists():
         raise ValueError('Run CrossVul for the same budget before its matched ablations')
     torch.cuda.set_device(device)
     torch.cuda.reset_peak_memory_stats(device)
@@ -165,21 +189,38 @@ def fit(out, dataset, rate, seed, source, train_file, valid_file, method, device
         predictions(folder/'valid.csv', valid, scores)
         record = dict(selected=best, steps=0, draws=0, seconds=0., head_seconds=teacher['head_seconds'],
                       features_seconds=teacher['features_seconds'])
+    elif method == 'direct':
+        start = perf_counter()
+        q = direct_targets(out, config, tokenizer, tokens, in_a, device)
+        target_seconds = perf_counter()-start
+        write_csv(folder/'targets.csv', ('source_row','teacher','probability'),
+                  ((r.source_row, 'EB' if flag else 'EA', float(p))
+                   for r,flag,p in zip(train,in_a,q,strict=True)))
+        record = distill(folder, config, None, q, None, tokenizer, tokens, valid, validation, device, train_head=True)
+        record.update(features_seconds=0., head_seconds=0., target_seconds=target_seconds,
+                      teacher='original opposite-fold encoder and classifier')
     else:
         start = perf_counter()
         left, right = representations(out, config, tokenizer, tokens, device)
         features_seconds = perf_counter()-start
-        features = head_inputs(left, right, in_a, within=method == 'within')
-        start = perf_counter()
-        head = fit_supervised(config, y, np.arange(len(train)), tokenizer, tokens, device, features=features)
-        torch.cuda.synchronize(device)
-        head_seconds = perf_counter()-start
-        torch.save(head.state_dict(), folder/'head.pt')
+        if method == 'unfrozen':
+            head = initialize(config['model'], seed, device).classifier.eval().requires_grad_(False)
+            head.load_state_dict(torch.load(out/'crossvul/head.pt', map_location='cpu', weights_only=True))
+            head_seconds = read_json(out/'crossvul/training.json')['head_seconds']
+        else:
+            features = head_inputs(left, right, in_a, within=method == 'within')
+            start = perf_counter()
+            head = fit_supervised(config, y, np.arange(len(train)), tokenizer, tokens, device, features=features)
+            torch.cuda.synchronize(device)
+            head_seconds = perf_counter()-start
+            torch.save(head.state_dict(), folder/'head.pt')
+            del features
         start = perf_counter()
         q, hidden = targets(head, left, right, config, device)
         target_seconds = perf_counter()-start
-        del left, right, features
-        record = distill(folder, config, head, q, hidden, tokenizer, tokens, valid, validation, device)
+        del left, right
+        record = distill(folder, config, head, q, hidden, tokenizer, tokens, valid, validation, device,
+                         train_head=method == 'unfrozen')
         record.update(features_seconds=features_seconds, head_seconds=head_seconds, target_seconds=target_seconds)
     record.update(method=method, encoder_seconds=encoder_seconds, preparation_seconds=preparation,
                   head_prior=float(y.mean()), peak_mib=torch.cuda.max_memory_allocated(device)/2**20,

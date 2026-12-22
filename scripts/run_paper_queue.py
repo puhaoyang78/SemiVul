@@ -79,14 +79,18 @@ def baseline_files():
 
 
 def result_files():
+    from scripts.summarize import METHODS
+    names = {name: key for key, name in METHODS.items()}
     paths = [RESULTS/name for name in ('README.md','per_seed.csv','aggregate.csv','paired.csv','deltas.csv')]
     for row in read_csv(RESULTS/'per_seed.csv'):
-        key = {'CrossVul':'crossvul', 'w/o Cross-Fitting':'within', 'w/o Distillation':'ensemble'}.get(row['method'])
+        key = names.get(row['method'])
         if not key:
             continue
         out = ROOT/row['dataset']/f"seed{row['seed']}/label{row['percent']}"
         paths.extend(out/f for f in ('config.json','folds.csv','EA/usage.json','EB/usage.json'))
         paths.extend(out/key/f for f in ('training.json','test.json','valid.csv','test.csv'))
+        if key=='direct':
+            paths.append(out/key/'targets.csv')
     return paths
 
 

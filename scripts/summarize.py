@@ -10,7 +10,8 @@ from src.evaluation import CLASSIFICATION_METRICS, measures, validation_threshol
 from src.io_utils import read_csv, read_json, table
 
 ROOT = Path('results')
-METHODS = {'crossvul': 'CrossVul', 'within': 'w/o Cross-Fitting', 'ensemble': 'w/o Distillation'}
+METHODS = {'crossvul': 'CrossVul', 'within': 'w/o Cross-Fitting', 'ensemble': 'w/o Distillation',
+           'direct': 'Direct CF-KD', 'unfrozen': 'w/o Head Freezing'}
 KEYS = (*CLASSIFICATION_METRICS, 'hits_100', 'recall_fpr_1pct')
 BASE = ('Supervised', 'Standard SSL', 'PILOT', 'SSVD')
 TITLES = dict(reveal='ReVeal', devign='Devign', diversevul='DiverseVul')
@@ -34,6 +35,17 @@ def experiment(dataset, seed, rate, method, parts):
                 or selection != max(train['validation'], key=lambda r: r['pr_auc'])
                 or train['draws'] != len(labels)*9 or train['steps'] != (9*len(labels)+31)//32):
             raise ValueError(f'Invalid training or selection record in {folder}')
+    if method in ('direct','unfrozen'):
+        direct = method=='direct'
+        if (train['student'] != dict(cfg['student'], mse=0. if direct else 1.) or not train['head_updated']
+                or train['head_dropout'] or train['head_initialization'] != ('fresh' if direct else 'shared')):
+            raise ValueError(f'Unexpected student control in {folder}')
+        if direct:
+            targets = read_csv(folder/'targets.csv')
+            if ([(r['source_row'],r['teacher']) for r in targets] !=
+                    [(r['source_row'],'EB' if r['fold']=='A' else 'EA') for r in assignments]
+                    or not all(0<=float(r['probability'])<=1 for r in targets)):
+                raise ValueError(f'Invalid out-of-fold targets in {folder}')
     report = read_json(folder/'test.json')
     for split, record in (('valid', selection), ('test', report)):
         rows = read_csv(folder/f'{split}.csv')
@@ -143,7 +155,8 @@ def render(summary, tests, pairs):
     progress = sum(r['seed']==42 for r in main)
     text = ['# CrossVul 独立测试集结果', '',
             f'主实验完成 {len(main)}/27，种子 42 完成 {progress}/9。'
-            f'两项额外消融完成 {sum(r["method"].startswith("w/o") for r in tests)}/18。', '',
+            f'三项额外消融完成 {sum(r["method"].startswith("w/o") for r in tests)}/27。'
+            f'Direct CF-KD 完成 {sum(r["method"]=="Direct CF-KD" for r in tests)}/9。', '',
             '[逐种子、混淆矩阵与成本](per_seed.csv) · [均值与样本标准差](aggregate.csv) · '
             '[正式基线状态](formal/README.md)', '',
             '[同种子增量](paired.csv) · [配对汇总](deltas.csv)' if pairs else '第一个主模型完成后开始配对。', '',
@@ -154,6 +167,8 @@ def render(summary, tests, pairs):
     for dataset in DATASETS:
         for rate in (*RATES, 100):
             names = ('Full Supervised',) if rate == 100 else (*BASE, 'SSVD teacher only', 'CrossVul')
+            if rate == 10:
+                names = (*names[:-1], METHODS['direct'], 'CrossVul')
             for method in names:
                 row = index.get((dataset,rate,method))
                 if method == 'SSVD teacher only' and not row:
@@ -162,7 +177,7 @@ def render(summary, tests, pairs):
                 text.append(f"| {TITLES[dataset]} | {rate}% | {method} | {row['n_seeds'] if row else 0} | "+' | '.join(values)+' |')
     text.extend(['','## 10% 消融', '', '| 数据集 | 方法 | n | PR-AUC | MCC | F1 |','|---|---|---:|---:|---:|---:|'])
     for dataset in DATASETS:
-        for method in (*METHODS.values(), 'Supervised'):
+        for method in ('CrossVul', METHODS['within'], METHODS['ensemble'], METHODS['unfrozen'], 'Supervised'):
             row = index.get((dataset,10,method))
             text.append(f"| {TITLES[dataset]} | {method} | {row['n_seeds'] if row else 0} | " +
                         ' | '.join(cell(row,k) for k in ('pr_auc','mcc','f1'))+' |')
