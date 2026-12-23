@@ -6,7 +6,7 @@
 
 <!-- formal tables -->
 
-共 117 组，20 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
+共 117 组，19 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
 
 | 数据集 | 标记 | 方法 | 有成绩种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -76,7 +76,7 @@
 | DiverseVul | 10% | 42 | SSVD | no_teacher_checkpoint | 0 |
 | DiverseVul | 30% | 42 | SSVD | no_teacher_checkpoint | 0 |
 | DiverseVul | 5% | 1234 | PILOT | pending | — |
-| DiverseVul | 5% | 1234 | SSVD | pending | — |
+| DiverseVul | 5% | 1234 | SSVD | no_teacher_checkpoint | 0 |
 | DiverseVul | 30% | 1234 | SSVD | no_teacher_checkpoint | 0 |
 | DiverseVul | 5% | 123456 | PILOT | pending | — |
 | DiverseVul | 5% | 123456 | SSVD | pending | — |
