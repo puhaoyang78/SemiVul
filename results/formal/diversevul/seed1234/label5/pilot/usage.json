@@ -1,0 +1,96 @@
+{
+  "stages": [
+    {
+      "stage": "initial",
+      "seconds": 23265.01353944419,
+      "examples": 260534,
+      "epochs": 5,
+      "gradient_checkpointing": true,
+      "updates": 40710
+    },
+    {
+      "stage": "distance",
+      "seconds": 1165.9040616150014,
+      "negatives": 12588,
+      "updates": 0
+    },
+    {
+      "stage": "retrain",
+      "seconds": 2432.7254654881544,
+      "examples": 13322,
+      "epochs": 5,
+      "gradient_checkpointing": true,
+      "updates": 2085
+    },
+    {
+      "stage": "round1",
+      "seconds": 1209.1054472560063,
+      "examples": 13322,
+      "epochs": 1,
+      "gradient_checkpointing": true,
+      "updates": 417,
+      "added_positive": 44,
+      "added_negative": 15044,
+      "remaining": 232124
+    },
+    {
+      "stage": "round2",
+      "seconds": 1406.174388055224,
+      "examples": 28410,
+      "epochs": 1,
+      "gradient_checkpointing": true,
+      "updates": 888,
+      "added_positive": 24,
+      "added_negative": 8231,
+      "remaining": 223869
+    },
+    {
+      "stage": "round3",
+      "seconds": 1513.2018590131775,
+      "examples": 36665,
+      "epochs": 1,
+      "gradient_checkpointing": true,
+      "updates": 1146,
+      "added_positive": 7,
+      "added_negative": 2092,
+      "remaining": 221770
+    },
+    {
+      "stage": "round4",
+      "seconds": 1538.95333823096,
+      "examples": 38764,
+      "epochs": 1,
+      "gradient_checkpointing": true,
+      "updates": 1212,
+      "added_positive": 9,
+      "added_negative": 2693,
+      "remaining": 219068
+    },
+    {
+      "stage": "round5",
+      "seconds": 1573.3258146536537,
+      "examples": 41466,
+      "epochs": 1,
+      "gradient_checkpointing": true,
+      "updates": 1296,
+      "added_positive": 8,
+      "added_negative": 2642,
+      "remaining": 216418
+    },
+    {
+      "stage": "mixed",
+      "seconds": 5117.507323399186,
+      "examples": 44116,
+      "epochs": 5,
+      "gradient_checkpointing": true,
+      "updates": 6895
+    }
+  ],
+  "updates": 54649,
+  "seconds": 39221.91123715555,
+  "pseudo_positive": 92,
+  "pseudo_negative": 43290,
+  "overlap": 0,
+  "checkpoint": "results/formal/diversevul/seed1234/label5/pilot/mixed/checkpoint-best-acc/model.bin",
+  "peak_mib": 4621.91943359375
+}
