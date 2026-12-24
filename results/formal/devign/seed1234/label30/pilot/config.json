@@ -1,0 +1,26 @@
+{
+  "dataset": "devign",
+  "percent": 30,
+  "seed": 1234,
+  "positive_labels": 2685,
+  "negative_labels": 0,
+  "training_rows": 19577,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "block_size": 512,
+  "epoch": 5,
+  "train_batch_size": 32,
+  "eval_batch_size": 64,
+  "learning_rate": 2e-05,
+  "adam_epsilon": 1e-08,
+  "weight_decay": 0.0,
+  "max_grad_norm": 1.0,
+  "warmup_fraction": 0.1,
+  "label_ratio": 0.3,
+  "P_num": 8950.0,
+  "N_num": 10627.0,
+  "versions": {
+    "torch": "2.9.1",
+    "transformers": "4.30.2",
+    "pytorch-metric-learning": "2.2.0"
+  }
+}
