@@ -1,0 +1,10 @@
+teacher,start_utc,weights_utc,time_source
+results/factorial_reveal/seed42/teacher_BCE,2026-12-08T03:46:51.534186+00:00,2026-12-08T03:47:35.898400+00:00,mtime_estimate
+results/factorial_reveal/seed1234/teacher_BCE,2026-12-08T03:52:03.825975+00:00,2026-12-08T03:52:43.296966+00:00,mtime_estimate
+results/factorial_reveal/seed123456/teacher_BCE,2026-12-08T03:57:34.063874+00:00,2026-12-08T03:58:10.942898+00:00,mtime_estimate
+results/factorial_devign/seed42/teacher_BCE,2026-12-08T03:49:00.164131+00:00,2026-12-08T03:49:43.675860+00:00,mtime_estimate
+results/factorial_devign/seed1234/teacher_BCE,2026-12-08T03:55:15.748037+00:00,2026-12-08T03:55:56.455903+00:00,mtime_estimate
+results/factorial_devign/seed123456/teacher_BCE,2026-12-08T04:01:17.681648+00:00,2026-12-08T04:01:56.014849+00:00,mtime_estimate
+results/review_runs/diversevul_seed42/teacher_BCE,2026-12-08T11:55:55.122010+00:00,2026-12-08T12:06:48.864764+00:00,mtime_estimate
+results/review_runs/diversevul_seed1234/teacher_BCE,2026-12-08T11:55:55.146706+00:00,2026-12-08T12:06:41.390054+00:00,mtime_estimate
+results/review_runs/diversevul_seed123456/teacher_BCE,2026-12-08T12:28:43.984743+00:00,2026-12-08T12:35:29.401816+00:00,directory_mtime_estimate

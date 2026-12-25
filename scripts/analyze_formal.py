@@ -1,6 +1,7 @@
 """Verify formal checkpoints and selection records and regenerate the three comparison tables."""
 import argparse
 import json
+from datetime import datetime
 from math import ceil
 from pathlib import Path
 from statistics import mean, stdev
@@ -65,28 +66,31 @@ def archived(dataset, rate, rows, parts, labels, seed):
         check(cfg[k]==v, root)
     teacher = root/'teacher'
     begin = root/'config.json'
+    time_source = 'mtime_estimate'
     if rate==10 and cfg.get('archived_teacher'):
         teacher = Path(cfg['archived_teacher'])
         source = read(teacher.parent/'config.json')
         begin = teacher.parent/'labeled.csv'
         if dataset=='diversevul':
             check(source['split_file']=='results/event_runs/diversevul/splits.csv' and source['checkpoint']==str(teacher), teacher)
+            check(all(source[k]==v for k,v in read(teacher.parent/'training_config.json').items()),teacher)
             settings.pop('dataset')
         check(all(source[k]==v for k,v in settings.items()) and source.get('teacher_steps',source['steps'])==steps
               and source.get('supcon_weight',0)==0, teacher)
         check({int(r['source_row']):int(r['label']) for r in read_csv(begin)}
               == {rows[i].source_row:y for i,y in labels.items()}, teacher)
-    elif rate==30 and dataset=='diversevul':
-        # The config preceded a separate SSVD run. This teacher started after writing the labels.
-        begin = root/'labeled.csv'
+        # Subsequent review runs could rewrite labeled.csv. Use the archived interval.
+        interval, = (r for r in read_csv(ROOT/'teacher_intervals.csv') if r['teacher']==str(teacher))
+        shared = (datetime.fromisoformat(interval['weights_utc']) -
+                  datetime.fromisoformat(interval['start_utc'])).total_seconds()
+        time_source = interval['time_source']
+    else:
+        if rate==30 and dataset=='diversevul':
+            # The config preceded a separate SSVD run. This teacher started after writing the labels.
+            begin = root/'labeled.csv'
+        shared = (teacher/'model.safetensors').stat().st_mtime - begin.stat().st_mtime
     check((teacher/'model.safetensors').is_file(),teacher)
-    shared = (teacher/'model.safetensors').stat().st_mtime - begin.stat().st_mtime
-    # Review continuation rewrites labeled.csv even when the teacher is reused.
-    # In that case its timestamp cannot measure the original training interval.
-    if shared <= 0:
-        check(rate==10 and dataset=='diversevul' and
-              all(source[k]==v for k,v in read(teacher.parent/'training_config.json').items()),teacher)
-        shared = None
+    check(shared>0,teacher)
     pool = sorted(set(parts['train'])-labels.keys())
     counts = [0,0]
     distinct = set()
@@ -116,9 +120,9 @@ def archived(dataset, rate, rows, parts, labels, seed):
                               pseudo_positive=counts[1] if arm=='standard' else 0,
                               pseudo_negative=counts[0] if arm=='standard' else 0,
                               pseudo_unique=len(distinct) if arm=='standard' else 0,
-                              seconds=measured.get('seconds',round(elapsed+shared,1) if shared else None),
-                              time_source='stage_timer' if measured else 'mtime_estimate' if shared else 'teacher_time_unavailable',
-                              continuation_seconds=round(elapsed,1), teacher_seconds=round(shared,1) if shared else None, checkpoint=str(checkpoint), teacher=str(teacher))
+                              seconds=measured.get('seconds',round(elapsed+shared,1)),
+                              time_source='stage_timer' if measured else time_source,
+                              continuation_seconds=round(elapsed,1), teacher_seconds=round(shared,1), checkpoint=str(checkpoint), teacher=str(teacher))
 
 
 def official(dataset, rate, rows, labels, train, seed):
