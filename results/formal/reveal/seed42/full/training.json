@@ -1,0 +1,32 @@
+{
+  "draws": 81920,
+  "updates": 5120,
+  "selected": {
+    "step": 4096,
+    "checkpoint": "results/formal/reveal/seed42/full/step4096",
+    "epoch": 4,
+    "lr": 4.444444444444444e-06,
+    "optimization_seconds": 82.68494890024886,
+    "n": 1803,
+    "positives": 177,
+    "threshold": 0.00985985528677702,
+    "mcc": 0.42381645235864535,
+    "f1": 0.46950092421441775,
+    "precision": 0.3489010989010989,
+    "recall": 0.7175141242937854,
+    "roc_auc": 0.8661770939743296,
+    "pr_auc": 0.49737489843197985,
+    "hits_100": 55.18181818181818,
+    "recall_fpr_1pct": 0.23728813559322035,
+    "tn": 1389,
+    "fp": 237,
+    "fn": 50,
+    "tp": 127,
+    "predicted_positive_rate": 0.201885745978924,
+    "validation_seconds": 7.6811391222290695
+  },
+  "validation_seconds": 35.323764527682215,
+  "seconds": 452.82360970787704,
+  "time_source": "stage_timer",
+  "peak_mib": 5441.5693359375
+}

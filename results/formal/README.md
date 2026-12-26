@@ -30,7 +30,7 @@ PILOT 和 SSVD 计时回放的概率与归档值完全一致。普通 CodeBERT �
 
 <!-- formal tables -->
 
-共 171 组，113 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
+共 171 组，112 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
 
 | 数据集 | 标记 | 方法 | 有成绩种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -52,7 +52,7 @@ PILOT 和 SSVD 计时回放的概率与归档值完全一致。普通 CodeBERT �
 | ReVeal | 30% | LP | 0/3 | — | — | — | — | — | — |
 | ReVeal | 30% | PILOT | 3/3 | 0.2563 ± 0.0206 | 0.3369 ± 0.0195 | 0.2336 ± 0.0246 | 0.6125 ± 0.0485 | 0.7489 ± 0.0164 | 0.2832 ± 0.0151 |
 | ReVeal | 30% | SSVD | 3/3 | 0.2647 ± 0.0494 | 0.3459 ± 0.0469 | 0.3167 ± 0.0534 | 0.3972 ± 0.0962 | 0.7104 ± 0.0802 | 0.2924 ± 0.0363 |
-| ReVeal | 100% | Full Supervised | 0/3 | — | — | — | — | — | — |
+| ReVeal | 100% | Full Supervised | 1/3 | 0.4514 | 0.5033 | 0.3897 | 0.7104 | 0.8716 | 0.5542 |
 | Devign | 5% | Supervised | 0/3 | — | — | — | — | — | — |
 | Devign | 5% | Standard SSL | 0/3 | — | — | — | — | — | — |
 | Devign | 5% | PNU | 0/3 | — | — | — | — | — | — |
@@ -106,7 +106,6 @@ PILOT 和 SSVD 计时回放的概率与归档值完全一致。普通 CodeBERT �
 | ReVeal | 30% | 42 | Standard SSL | pending |  |
 | ReVeal | 30% | 42 | PNU | pending |  |
 | ReVeal | 30% | 42 | LP | pending |  |
-| ReVeal | 100% | 42 | Full Supervised | pending |  |
 | ReVeal | 5% | 1234 | Supervised | pending |  |
 | ReVeal | 5% | 1234 | Standard SSL | pending |  |
 | ReVeal | 5% | 1234 | PNU | pending |  |
