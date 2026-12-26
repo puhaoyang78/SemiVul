@@ -1,0 +1,19 @@
+{
+  "dataset": "devign",
+  "seed": 42,
+  "percent": 5,
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "batch_size": 16,
+  "bf16": true,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "clip_grad": 1.0,
+  "labeled": 980,
+  "positive": 448,
+  "teacher_epochs": 3,
+  "teacher_updates": 186,
+  "warmup_fraction": 0.1,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3"
+}
