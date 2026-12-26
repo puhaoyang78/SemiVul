@@ -1,0 +1,2 @@
+dataset,percent,n_seeds,seeds,control,mcc,mcc_sd,mcc_wins,f1,f1_sd,f1_wins,precision,precision_sd,precision_wins,recall,recall_sd,recall_wins,roc_auc,roc_auc_sd,roc_auc_wins,pr_auc,pr_auc_sd,pr_auc_wins,hits_100,hits_100_sd,hits_100_wins,recall_fpr_1pct,recall_fpr_1pct_sd,recall_fpr_1pct_wins
+reveal,10,1,42,PNU,-0.0002619102766207859,,0,-0.00021454874899146104,,0,-0.00023354168915407092,,0,0.0,,0,8.964429145219555e-06,,1,4.4404008431059294e-05,,1,0.0,,0,0.0,,0
