@@ -1,0 +1,43 @@
+{
+  "peak_mib": null,
+  "updates": 1127,
+  "selected": {
+    "step": 871,
+    "checkpoint": "results/baseline_reproduction/unified/reveal/seed42/label10/standard_round02",
+    "round": 2,
+    "n": 1803,
+    "positives": 177,
+    "threshold": 0.07263670116662979,
+    "mcc": 0.27222773936514094,
+    "f1": 0.3300970873786408,
+    "precision": 0.38636363636363635,
+    "recall": 0.288135593220339,
+    "roc_auc": 0.697350956560413,
+    "pr_auc": 0.247220833587975,
+    "hits_100": 38.0,
+    "recall_fpr_1pct": 0.07344632768361582,
+    "tn": 1545,
+    "fp": 81,
+    "fn": 126,
+    "tp": 51,
+    "predicted_positive_rate": 0.07321131447587355,
+    "validation_seconds": 1.8605791730806231
+  },
+  "validation_seconds": 8.725286577362567,
+  "seconds": 130.3,
+  "time_source": "mtime_estimate",
+  "teacher_seconds": 44.4,
+  "continuation_seconds": 86.0,
+  "replay_seconds": 40.09051979333162,
+  "inference": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "n": 4547,
+    "batch_size": 64,
+    "parameters": 124647170,
+    "encoders": 1,
+    "inference_seconds": 4.56863012816757,
+    "ms_per_function": 1.004757010813189,
+    "peak_inference_mib": 1271.484375
+  },
+  "checkpoint": "results/baseline_reproduction/unified/reveal/seed42/label10/standard_round02/model.safetensors"
+}
