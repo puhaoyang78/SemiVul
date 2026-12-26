@@ -1,0 +1,101 @@
+{
+  "rounds": [
+    {
+      "nodes": 260534,
+      "edges": 22596908,
+      "labeled": 13026,
+      "pseudo_negative": 242240,
+      "pseudo_positive": 5268,
+      "unreachable": 0,
+      "mean_confidence": 0.8514739125504622,
+      "class_weights": [
+        0.04607460062794107,
+        1.953925399372059
+      ],
+      "cg_relative_residual": [
+        0.005066771559383092,
+        0.018952805977509236
+      ],
+      "round": 1,
+      "propagation_seconds": 297.97914978908375,
+      "updates": 256,
+      "unique_sampled_u": 4096,
+      "seconds": 340.65270604612306
+    },
+    {
+      "nodes": 260534,
+      "edges": 22770610,
+      "labeled": 13026,
+      "pseudo_negative": 243476,
+      "pseudo_positive": 4032,
+      "unreachable": 0,
+      "mean_confidence": 0.8415652787905104,
+      "class_weights": [
+        0.036586395633583325,
+        1.9634136043664165
+      ],
+      "cg_relative_residual": [
+        0.0051410807870188036,
+        0.019955137173877258
+      ],
+      "round": 2,
+      "propagation_seconds": 282.63672782992944,
+      "updates": 256,
+      "unique_sampled_u": 4096,
+      "seconds": 324.7489740680903
+    },
+    {
+      "nodes": 260534,
+      "edges": 22701842,
+      "labeled": 13026,
+      "pseudo_negative": 241965,
+      "pseudo_positive": 5543,
+      "unreachable": 0,
+      "mean_confidence": 0.8521899994277737,
+      "class_weights": [
+        0.048185649473773094,
+        1.9518143505262269
+      ],
+      "cg_relative_residual": [
+        0.005420762513870555,
+        0.018965652367807246
+      ],
+      "round": 3,
+      "propagation_seconds": 279.4799991180189,
+      "updates": 256,
+      "unique_sampled_u": 4096,
+      "seconds": 321.63853133190423
+    }
+  ],
+  "labeled_draws": 12288,
+  "unlabeled_draws": 12288,
+  "updates": 3211,
+  "selected": {
+    "step": 3211,
+    "checkpoint": "results/formal/diversevul/seed42/label5/lp/step3211",
+    "round": 3,
+    "n": 32996,
+    "positives": 1767,
+    "threshold": 0.05964694544672966,
+    "mcc": 0.16405089685732932,
+    "f1": 0.19669315009662874,
+    "precision": 0.12137273088644494,
+    "recall": 0.5183927560837578,
+    "roc_auc": 0.7253354525888256,
+    "pr_auc": 0.1308403286327913,
+    "hits_100": 32.5,
+    "recall_fpr_1pct": 0.05432937181663837,
+    "tn": 24598,
+    "fp": 6631,
+    "fn": 851,
+    "tp": 916,
+    "predicted_positive_rate": 0.2287246939022912,
+    "validation_seconds": 34.37908848607913
+  },
+  "validation_seconds": 142.26464777439833,
+  "seconds": 1586.4557153902017,
+  "time_source": "stage_timer+mtime_estimate",
+  "peak_mib": 8699.06982421875,
+  "teacher_seconds": 450.2,
+  "continuation_seconds": 1136.2557153902017
+}
