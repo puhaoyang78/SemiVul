@@ -162,7 +162,11 @@ def render(tests,comparison):
         line = ' | '.join(cell(row,k) for k in ('old_pr_auc','new_pr_auc','delta_pr_auc','delta_mcc','delta_f1'))
         lines.append(f"| {TITLES[row['dataset']]} | {line} |")
     lines.extend(['','[九组新旧配对](protocol_pairs.csv) · [各项指标的配对均值与标准差](protocol_summary.csv)'])
-    (OUT/'README.md').write_text('\n'.join(lines)+'\n')
+    report = OUT/'README.md'
+    marker = '## 结果解读'
+    if report.exists() and marker in report.read_text():
+        lines.extend(['',marker+report.read_text().split(marker,1)[1].rstrip()])
+    report.write_text('\n'.join(lines)+'\n')
 
 
 def main():
