@@ -1,0 +1,31 @@
+{
+  "dataset": "devign",
+  "seed": 42,
+  "percent": 5,
+  "arm": "pnu",
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "bf16": true,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "clip_grad": 1.0,
+  "train_size": 19577,
+  "labeled": 980,
+  "positive": 448,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "selection": "max_valid_pr_auc_earliest",
+  "epochs": 4,
+  "epoch_steps": 67,
+  "prior": 0.45714285714285713,
+  "pnu_weight": 0.5,
+  "composition": [
+    8,
+    8,
+    16
+  ],
+  "steps": 268,
+  "warmup_steps": 27
+}
