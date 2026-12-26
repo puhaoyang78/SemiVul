@@ -8,7 +8,7 @@ PILOT、SSVD 保留原始官方协议。SSVD 有 17 个学生、3 个仅教师�
 
 <!-- formal tables -->
 
-共 171 组，79 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
+共 171 组，78 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
 
 | 数据集 | 标记 | 方法 | 有成绩种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -70,7 +70,7 @@ PILOT、SSVD 保留原始官方协议。SSVD 有 17 个学生、3 个仅教师�
 | DiverseVul | 30% | LP | 0/3 | — | — | — | — | — | — |
 | DiverseVul | 30% | PILOT | 3/3 | 0.1925 ± 0.0082 | 0.2319 ± 0.0051 | 0.1549 ± 0.0058 | 0.4639 ± 0.0428 | 0.7508 ± 0.0038 | 0.1563 ± 0.0111 |
 | DiverseVul | 30% | SSVD | 0/3 | — | — | — | — | — | — |
-| DiverseVul | 100% | Full Supervised | 0/3 | — | — | — | — | — | — |
+| DiverseVul | 100% | Full Supervised | 1/3 | 0.2144 | 0.2623 | 0.2096 | 0.3503 | 0.7713 | 0.1737 |
 
 ### 未生成学生成绩或尚未完成的组
 
@@ -153,7 +153,6 @@ PILOT、SSVD 保留原始官方协议。SSVD 有 17 个学生、3 个仅教师�
 | DiverseVul | 30% | 1234 | LP | pending |  |
 | DiverseVul | 30% | 1234 | PNU | pending |  |
 | DiverseVul | 30% | 1234 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 100% | 1234 | Full Supervised | pending |  |
 | DiverseVul | 10% | 123456 | Supervised | pending |  |
 | DiverseVul | 10% | 123456 | Standard SSL | pending |  |
 | DiverseVul | 10% | 123456 | LP | pending |  |
