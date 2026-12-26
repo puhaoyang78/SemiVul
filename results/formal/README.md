@@ -8,7 +8,7 @@ PILOT、SSVD 保留原始官方协议。SSVD 有 17 个学生、3 个仅教师�
 
 <!-- formal tables -->
 
-共 171 组，116 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
+共 171 组，115 组待完成。仅教师的分数单列。缺失的成绩不补零，单种子不计算样本标准差。
 
 | 数据集 | 标记 | 方法 | 有成绩种子数 | MCC | F1 | Precision | Recall | ROC-AUC | PR-AUC |
 |---|---:|---|---:|---:|---:|---:|---:|---:|---:|
@@ -20,7 +20,7 @@ PILOT、SSVD 保留原始官方协议。SSVD 有 17 个学生、3 个仅教师�
 | ReVeal | 5% | SSVD | 3/3 | 0.1887 ± 0.0456 | 0.2607 ± 0.0419 | 0.2964 ± 0.1533 | 0.3285 ± 0.1567 | 0.6542 ± 0.0362 | 0.2239 ± 0.0220 |
 | ReVeal | 10% | Supervised | 0/3 | — | — | — | — | — | — |
 | ReVeal | 10% | Standard SSL | 0/3 | — | — | — | — | — | — |
-| ReVeal | 10% | PNU | 0/3 | — | — | — | — | — | — |
+| ReVeal | 10% | PNU | 1/3 | 0.2083 | 0.3027 | 0.2094 | 0.5458 | 0.7085 | 0.2435 |
 | ReVeal | 10% | LP | 0/3 | — | — | — | — | — | — |
 | ReVeal | 10% | PILOT | 3/3 | 0.1938 ± 0.0360 | 0.2674 ± 0.0479 | 0.2205 ± 0.0594 | 0.5271 ± 0.3137 | 0.6604 ± 0.1077 | 0.2049 ± 0.0370 |
 | ReVeal | 10% | SSVD | 3/3 | 0.2408 ± 0.0175 | 0.3193 ± 0.0133 | 0.3058 ± 0.0908 | 0.3847 ± 0.1206 | 0.6446 ± 0.1035 | 0.2479 ± 0.0361 |
@@ -76,129 +76,128 @@ PILOT、SSVD 保留原始官方协议。SSVD 有 17 个学生、3 个仅教师�
 
 | 数据集 | 标记 | 种子 | 方法 | 状态 | 学生更新 |
 |---|---:|---:|---|---|---:|
-| ReVeal | 5% | 42 | Supervised | pending | — |
-| ReVeal | 5% | 42 | Standard SSL | pending | — |
-| ReVeal | 5% | 42 | LP | pending | — |
-| ReVeal | 5% | 42 | PNU | pending | — |
-| ReVeal | 10% | 42 | Supervised | pending | — |
-| ReVeal | 10% | 42 | Standard SSL | pending | — |
-| ReVeal | 10% | 42 | LP | pending | — |
-| ReVeal | 10% | 42 | PNU | pending | — |
-| ReVeal | 30% | 42 | Supervised | pending | — |
-| ReVeal | 30% | 42 | Standard SSL | pending | — |
-| ReVeal | 30% | 42 | LP | pending | — |
-| ReVeal | 30% | 42 | PNU | pending | — |
-| ReVeal | 5% | 1234 | Supervised | pending | — |
-| ReVeal | 5% | 1234 | Standard SSL | pending | — |
-| ReVeal | 5% | 1234 | LP | pending | — |
-| ReVeal | 5% | 1234 | PNU | pending | — |
-| ReVeal | 10% | 1234 | Supervised | pending | — |
-| ReVeal | 10% | 1234 | Standard SSL | pending | — |
-| ReVeal | 10% | 1234 | LP | pending | — |
-| ReVeal | 10% | 1234 | PNU | pending | — |
-| ReVeal | 30% | 1234 | Supervised | pending | — |
-| ReVeal | 30% | 1234 | Standard SSL | pending | — |
-| ReVeal | 30% | 1234 | LP | pending | — |
-| ReVeal | 30% | 1234 | PNU | pending | — |
-| ReVeal | 100% | 1234 | Full Supervised | pending | — |
-| ReVeal | 5% | 123456 | Supervised | pending | — |
-| ReVeal | 5% | 123456 | Standard SSL | pending | — |
-| ReVeal | 5% | 123456 | LP | pending | — |
-| ReVeal | 5% | 123456 | PNU | pending | — |
-| ReVeal | 10% | 123456 | Supervised | pending | — |
-| ReVeal | 10% | 123456 | Standard SSL | pending | — |
-| ReVeal | 10% | 123456 | LP | pending | — |
-| ReVeal | 10% | 123456 | PNU | pending | — |
-| ReVeal | 30% | 123456 | Supervised | pending | — |
-| ReVeal | 30% | 123456 | Standard SSL | pending | — |
-| ReVeal | 30% | 123456 | LP | pending | — |
-| ReVeal | 30% | 123456 | PNU | pending | — |
-| ReVeal | 100% | 123456 | Full Supervised | pending | — |
-| Devign | 5% | 42 | Supervised | pending | — |
-| Devign | 5% | 42 | Standard SSL | pending | — |
-| Devign | 5% | 42 | LP | pending | — |
-| Devign | 5% | 42 | PNU | pending | — |
-| Devign | 10% | 42 | Supervised | pending | — |
-| Devign | 10% | 42 | Standard SSL | pending | — |
-| Devign | 10% | 42 | LP | pending | — |
-| Devign | 10% | 42 | PNU | pending | — |
-| Devign | 30% | 42 | Supervised | pending | — |
-| Devign | 30% | 42 | Standard SSL | pending | — |
-| Devign | 30% | 42 | LP | pending | — |
-| Devign | 30% | 42 | PNU | pending | — |
+| ReVeal | 5% | 42 | Supervised | pending |  |
+| ReVeal | 5% | 42 | Standard SSL | pending |  |
+| ReVeal | 5% | 42 | LP | pending |  |
+| ReVeal | 5% | 42 | PNU | pending |  |
+| ReVeal | 10% | 42 | Supervised | pending |  |
+| ReVeal | 10% | 42 | Standard SSL | pending |  |
+| ReVeal | 10% | 42 | LP | pending |  |
+| ReVeal | 30% | 42 | Supervised | pending |  |
+| ReVeal | 30% | 42 | Standard SSL | pending |  |
+| ReVeal | 30% | 42 | LP | pending |  |
+| ReVeal | 30% | 42 | PNU | pending |  |
+| ReVeal | 5% | 1234 | Supervised | pending |  |
+| ReVeal | 5% | 1234 | Standard SSL | pending |  |
+| ReVeal | 5% | 1234 | LP | pending |  |
+| ReVeal | 5% | 1234 | PNU | pending |  |
+| ReVeal | 10% | 1234 | Supervised | pending |  |
+| ReVeal | 10% | 1234 | Standard SSL | pending |  |
+| ReVeal | 10% | 1234 | LP | pending |  |
+| ReVeal | 10% | 1234 | PNU | pending |  |
+| ReVeal | 30% | 1234 | Supervised | pending |  |
+| ReVeal | 30% | 1234 | Standard SSL | pending |  |
+| ReVeal | 30% | 1234 | LP | pending |  |
+| ReVeal | 30% | 1234 | PNU | pending |  |
+| ReVeal | 100% | 1234 | Full Supervised | pending |  |
+| ReVeal | 5% | 123456 | Supervised | pending |  |
+| ReVeal | 5% | 123456 | Standard SSL | pending |  |
+| ReVeal | 5% | 123456 | LP | pending |  |
+| ReVeal | 5% | 123456 | PNU | pending |  |
+| ReVeal | 10% | 123456 | Supervised | pending |  |
+| ReVeal | 10% | 123456 | Standard SSL | pending |  |
+| ReVeal | 10% | 123456 | LP | pending |  |
+| ReVeal | 10% | 123456 | PNU | pending |  |
+| ReVeal | 30% | 123456 | Supervised | pending |  |
+| ReVeal | 30% | 123456 | Standard SSL | pending |  |
+| ReVeal | 30% | 123456 | LP | pending |  |
+| ReVeal | 30% | 123456 | PNU | pending |  |
+| ReVeal | 100% | 123456 | Full Supervised | pending |  |
+| Devign | 5% | 42 | Supervised | pending |  |
+| Devign | 5% | 42 | Standard SSL | pending |  |
+| Devign | 5% | 42 | LP | pending |  |
+| Devign | 5% | 42 | PNU | pending |  |
+| Devign | 10% | 42 | Supervised | pending |  |
+| Devign | 10% | 42 | Standard SSL | pending |  |
+| Devign | 10% | 42 | LP | pending |  |
+| Devign | 10% | 42 | PNU | pending |  |
+| Devign | 30% | 42 | Supervised | pending |  |
+| Devign | 30% | 42 | Standard SSL | pending |  |
+| Devign | 30% | 42 | LP | pending |  |
+| Devign | 30% | 42 | PNU | pending |  |
 | Devign | 30% | 42 | SSVD | teacher_only/self_training_early_stop | 150 |
-| Devign | 100% | 42 | Full Supervised | pending | — |
-| Devign | 5% | 1234 | Supervised | pending | — |
-| Devign | 5% | 1234 | Standard SSL | pending | — |
-| Devign | 5% | 1234 | LP | pending | — |
-| Devign | 5% | 1234 | PNU | pending | — |
-| Devign | 10% | 1234 | Supervised | pending | — |
-| Devign | 10% | 1234 | Standard SSL | pending | — |
-| Devign | 10% | 1234 | LP | pending | — |
-| Devign | 10% | 1234 | PNU | pending | — |
-| Devign | 30% | 1234 | Supervised | pending | — |
-| Devign | 30% | 1234 | Standard SSL | pending | — |
-| Devign | 30% | 1234 | LP | pending | — |
-| Devign | 30% | 1234 | PNU | pending | — |
+| Devign | 100% | 42 | Full Supervised | pending |  |
+| Devign | 5% | 1234 | Supervised | pending |  |
+| Devign | 5% | 1234 | Standard SSL | pending |  |
+| Devign | 5% | 1234 | LP | pending |  |
+| Devign | 5% | 1234 | PNU | pending |  |
+| Devign | 10% | 1234 | Supervised | pending |  |
+| Devign | 10% | 1234 | Standard SSL | pending |  |
+| Devign | 10% | 1234 | LP | pending |  |
+| Devign | 10% | 1234 | PNU | pending |  |
+| Devign | 30% | 1234 | Supervised | pending |  |
+| Devign | 30% | 1234 | Standard SSL | pending |  |
+| Devign | 30% | 1234 | LP | pending |  |
+| Devign | 30% | 1234 | PNU | pending |  |
 | Devign | 30% | 1234 | SSVD | teacher_only/self_training_early_stop | 150 |
-| Devign | 100% | 1234 | Full Supervised | pending | — |
-| Devign | 5% | 123456 | Supervised | pending | — |
-| Devign | 5% | 123456 | Standard SSL | pending | — |
-| Devign | 5% | 123456 | LP | pending | — |
-| Devign | 5% | 123456 | PNU | pending | — |
-| Devign | 10% | 123456 | Supervised | pending | — |
-| Devign | 10% | 123456 | Standard SSL | pending | — |
-| Devign | 10% | 123456 | LP | pending | — |
-| Devign | 10% | 123456 | PNU | pending | — |
+| Devign | 100% | 1234 | Full Supervised | pending |  |
+| Devign | 5% | 123456 | Supervised | pending |  |
+| Devign | 5% | 123456 | Standard SSL | pending |  |
+| Devign | 5% | 123456 | LP | pending |  |
+| Devign | 5% | 123456 | PNU | pending |  |
+| Devign | 10% | 123456 | Supervised | pending |  |
+| Devign | 10% | 123456 | Standard SSL | pending |  |
+| Devign | 10% | 123456 | LP | pending |  |
+| Devign | 10% | 123456 | PNU | pending |  |
 | Devign | 10% | 123456 | SSVD | teacher_only/self_training_early_stop | 150 |
-| Devign | 30% | 123456 | Supervised | pending | — |
-| Devign | 30% | 123456 | Standard SSL | pending | — |
-| Devign | 30% | 123456 | LP | pending | — |
-| Devign | 30% | 123456 | PNU | pending | — |
-| Devign | 100% | 123456 | Full Supervised | pending | — |
-| DiverseVul | 5% | 42 | Supervised | pending | — |
-| DiverseVul | 5% | 42 | Standard SSL | pending | — |
-| DiverseVul | 5% | 42 | LP | pending | — |
-| DiverseVul | 5% | 42 | PNU | pending | — |
+| Devign | 30% | 123456 | Supervised | pending |  |
+| Devign | 30% | 123456 | Standard SSL | pending |  |
+| Devign | 30% | 123456 | LP | pending |  |
+| Devign | 30% | 123456 | PNU | pending |  |
+| Devign | 100% | 123456 | Full Supervised | pending |  |
+| DiverseVul | 5% | 42 | Supervised | pending |  |
+| DiverseVul | 5% | 42 | Standard SSL | pending |  |
+| DiverseVul | 5% | 42 | LP | pending |  |
+| DiverseVul | 5% | 42 | PNU | pending |  |
 | DiverseVul | 5% | 42 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 10% | 42 | Supervised | pending | — |
-| DiverseVul | 10% | 42 | Standard SSL | pending | — |
-| DiverseVul | 10% | 42 | LP | pending | — |
-| DiverseVul | 10% | 42 | PNU | pending | — |
+| DiverseVul | 10% | 42 | Supervised | pending |  |
+| DiverseVul | 10% | 42 | Standard SSL | pending |  |
+| DiverseVul | 10% | 42 | LP | pending |  |
+| DiverseVul | 10% | 42 | PNU | pending |  |
 | DiverseVul | 10% | 42 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 30% | 42 | Supervised | pending | — |
-| DiverseVul | 30% | 42 | Standard SSL | pending | — |
-| DiverseVul | 30% | 42 | LP | pending | — |
-| DiverseVul | 30% | 42 | PNU | pending | — |
+| DiverseVul | 30% | 42 | Supervised | pending |  |
+| DiverseVul | 30% | 42 | Standard SSL | pending |  |
+| DiverseVul | 30% | 42 | LP | pending |  |
+| DiverseVul | 30% | 42 | PNU | pending |  |
 | DiverseVul | 30% | 42 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 100% | 42 | Full Supervised | pending | — |
-| DiverseVul | 5% | 1234 | Supervised | pending | — |
-| DiverseVul | 5% | 1234 | Standard SSL | pending | — |
-| DiverseVul | 5% | 1234 | LP | pending | — |
-| DiverseVul | 5% | 1234 | PNU | pending | — |
+| DiverseVul | 100% | 42 | Full Supervised | pending |  |
+| DiverseVul | 5% | 1234 | Supervised | pending |  |
+| DiverseVul | 5% | 1234 | Standard SSL | pending |  |
+| DiverseVul | 5% | 1234 | LP | pending |  |
+| DiverseVul | 5% | 1234 | PNU | pending |  |
 | DiverseVul | 5% | 1234 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 10% | 1234 | Supervised | pending | — |
-| DiverseVul | 10% | 1234 | Standard SSL | pending | — |
-| DiverseVul | 10% | 1234 | LP | pending | — |
-| DiverseVul | 10% | 1234 | PNU | pending | — |
-| DiverseVul | 30% | 1234 | Supervised | pending | — |
-| DiverseVul | 30% | 1234 | Standard SSL | pending | — |
-| DiverseVul | 30% | 1234 | LP | pending | — |
-| DiverseVul | 30% | 1234 | PNU | pending | — |
+| DiverseVul | 10% | 1234 | Supervised | pending |  |
+| DiverseVul | 10% | 1234 | Standard SSL | pending |  |
+| DiverseVul | 10% | 1234 | LP | pending |  |
+| DiverseVul | 10% | 1234 | PNU | pending |  |
+| DiverseVul | 30% | 1234 | Supervised | pending |  |
+| DiverseVul | 30% | 1234 | Standard SSL | pending |  |
+| DiverseVul | 30% | 1234 | LP | pending |  |
+| DiverseVul | 30% | 1234 | PNU | pending |  |
 | DiverseVul | 30% | 1234 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 100% | 1234 | Full Supervised | pending | — |
-| DiverseVul | 5% | 123456 | Supervised | pending | — |
-| DiverseVul | 5% | 123456 | Standard SSL | pending | — |
-| DiverseVul | 5% | 123456 | LP | pending | — |
-| DiverseVul | 5% | 123456 | PNU | pending | — |
-| DiverseVul | 10% | 123456 | Supervised | pending | — |
-| DiverseVul | 10% | 123456 | Standard SSL | pending | — |
-| DiverseVul | 10% | 123456 | LP | pending | — |
-| DiverseVul | 10% | 123456 | PNU | pending | — |
+| DiverseVul | 100% | 1234 | Full Supervised | pending |  |
+| DiverseVul | 5% | 123456 | Supervised | pending |  |
+| DiverseVul | 5% | 123456 | Standard SSL | pending |  |
+| DiverseVul | 5% | 123456 | LP | pending |  |
+| DiverseVul | 5% | 123456 | PNU | pending |  |
+| DiverseVul | 10% | 123456 | Supervised | pending |  |
+| DiverseVul | 10% | 123456 | Standard SSL | pending |  |
+| DiverseVul | 10% | 123456 | LP | pending |  |
+| DiverseVul | 10% | 123456 | PNU | pending |  |
 | DiverseVul | 10% | 123456 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 30% | 123456 | Supervised | pending | — |
-| DiverseVul | 30% | 123456 | Standard SSL | pending | — |
-| DiverseVul | 30% | 123456 | LP | pending | — |
-| DiverseVul | 30% | 123456 | PNU | pending | — |
+| DiverseVul | 30% | 123456 | Supervised | pending |  |
+| DiverseVul | 30% | 123456 | Standard SSL | pending |  |
+| DiverseVul | 30% | 123456 | LP | pending |  |
+| DiverseVul | 30% | 123456 | PNU | pending |  |
 | DiverseVul | 30% | 123456 | SSVD | no_teacher_checkpoint | 0 |
-| DiverseVul | 100% | 123456 | Full Supervised | pending | — |
+| DiverseVul | 100% | 123456 | Full Supervised | pending |  |

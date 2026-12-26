@@ -8,7 +8,7 @@ reveal,42,5,SSVD,79,740,self_training_early_stop,2134,5,212,1984,90,7882,13158.0
 reveal,42,10,Supervised,158,1480,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 reveal,42,10,Standard SSL,158,1480,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 reveal,42,10,LP,158,1480,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-reveal,42,10,PNU,158,1480,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+reveal,42,10,PNU,158,1480,complete,740,,4,,,,186.31677514314651,stage_timer,,results/formal/reveal/seed42/label10/epochs/pnu/step370/model.safetensors,8702.158203125,,0.05834583565592766,results/formal/reveal/seed42/label10/epochs/pnu/final_predictions.csv,results/formal/reveal/seed42/label10/epochs/pnu/config.json,,,,,,,max_valid_pr_auc_earliest,4,370,2,,24.40424820408225,11.463064192794263
 reveal,42,10,PILOT,158,0,complete,4674,5,20,2560,61,7121,2471.7,stage_timer,1112.1,results/formal/reveal/seed42/label10/pilot/mixed/checkpoint-best-acc/model.bin,,7182,0.0029522788245230913,results/formal/reveal/seed42/label10/pilot/final_predictions.csv,results/formal/reveal/seed42/label10/pilot/config.json,,,,,,,,,,,,,
 reveal,42,10,SSVD,158,1480,round_limit,5878,15,608,5355,613,13534,35603.6,stage_timer,2737.2,results/formal/reveal/seed42/label10/ssvd/best_student.pth,,12576,9.403804142493755e-05,results/formal/reveal/seed42/label10/ssvd/final_predictions.csv,results/formal/reveal/seed42/label10/ssvd/config.json,15,0,523,35,True,results/formal/reveal/seed42/label10/ssvd/teacher.pth,,,,,,,
 reveal,42,30,Supervised,475,4440,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,

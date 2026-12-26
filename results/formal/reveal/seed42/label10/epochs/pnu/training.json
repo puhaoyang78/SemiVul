@@ -1,0 +1,85 @@
+{
+  "sampling": [
+    {
+      "epoch": 1,
+      "updates": 185,
+      "positive": 158,
+      "negative": 1480,
+      "draws_per_class": 1480,
+      "majority_padding": 0,
+      "covered": 1638,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 185,
+      "positive": 158,
+      "negative": 1480,
+      "draws_per_class": 1480,
+      "majority_padding": 0,
+      "covered": 1638,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 185,
+      "positive": 158,
+      "negative": 1480,
+      "draws_per_class": 1480,
+      "majority_padding": 0,
+      "covered": 1638,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 4,
+      "updates": 185,
+      "positive": 158,
+      "negative": 1480,
+      "draws_per_class": 1480,
+      "majority_padding": 0,
+      "covered": 1638,
+      "coverage": 1.0
+    }
+  ],
+  "sample_draws": {
+    "positive": 5920,
+    "negative": 5920,
+    "unlabeled": 11840
+  },
+  "unique_samples": {
+    "positive": 158,
+    "negative": 1480,
+    "unlabeled": 11840
+  },
+  "nu_clipped_fraction": 0.2864864864864865,
+  "seconds": 186.31677514314651,
+  "updates": 740,
+  "selected": {
+    "step": 370,
+    "checkpoint": "results/formal/reveal/seed42/label10/epochs/pnu/step370",
+    "epoch": 2,
+    "lr": 1.1111111111111113e-05,
+    "optimization_seconds": 29.4221705137752,
+    "validation_seconds": 4.517439231742173,
+    "n": 1803,
+    "positives": 177,
+    "threshold": 0.05834583565592766,
+    "mcc": 0.26096863297027734,
+    "f1": 0.3318112633181126,
+    "precision": 0.22708333333333333,
+    "recall": 0.615819209039548,
+    "roc_auc": 0.7233618946358954,
+    "pr_auc": 0.21697312645007738,
+    "hits_100": 28.000000000000004,
+    "recall_fpr_1pct": 0.04519774011299435,
+    "tn": 1255,
+    "fp": 371,
+    "fn": 68,
+    "tp": 109,
+    "predicted_positive_rate": 0.26622296173044924
+  },
+  "validation_seconds": 24.40424820408225,
+  "preparation_seconds": 11.463064192794263,
+  "time_source": "stage_timer",
+  "peak_mib": 8702.158203125
+}
