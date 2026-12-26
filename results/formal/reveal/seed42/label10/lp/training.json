@@ -1,0 +1,101 @@
+{
+  "rounds": [
+    {
+      "nodes": 16384,
+      "edges": 1275104,
+      "labeled": 1638,
+      "pseudo_negative": 14521,
+      "pseudo_positive": 225,
+      "unreachable": 0,
+      "mean_confidence": 0.7339452354061141,
+      "class_weights": [
+        0.0467529296875,
+        1.9532470703125
+      ],
+      "cg_relative_residual": [
+        0.008788433350275493,
+        0.01907824555760281
+      ],
+      "round": 1,
+      "propagation_seconds": 17.31696452293545,
+      "updates": 256,
+      "unique_sampled_u": 2048,
+      "seconds": 41.27026498084888
+    },
+    {
+      "nodes": 16384,
+      "edges": 1324046,
+      "labeled": 1638,
+      "pseudo_negative": 14197,
+      "pseudo_positive": 549,
+      "unreachable": 0,
+      "mean_confidence": 0.8043202525598105,
+      "class_weights": [
+        0.0863037109375,
+        1.9136962890625002
+      ],
+      "cg_relative_residual": [
+        0.0076345162881417,
+        0.02069871310769707
+      ],
+      "round": 2,
+      "propagation_seconds": 16.953978398814797,
+      "updates": 256,
+      "unique_sampled_u": 2048,
+      "seconds": 40.34707657620311
+    },
+    {
+      "nodes": 16384,
+      "edges": 1332654,
+      "labeled": 1638,
+      "pseudo_negative": 14245,
+      "pseudo_positive": 501,
+      "unreachable": 0,
+      "mean_confidence": 0.7958194362919596,
+      "class_weights": [
+        0.08044433593749999,
+        1.9195556640625
+      ],
+      "cg_relative_residual": [
+        0.008619328994814691,
+        0.020074472121724772
+      ],
+      "round": 3,
+      "propagation_seconds": 17.011624129023403,
+      "updates": 256,
+      "unique_sampled_u": 2048,
+      "seconds": 40.37209817767143
+    }
+  ],
+  "labeled_draws": 6144,
+  "unlabeled_draws": 6144,
+  "updates": 1127,
+  "selected": {
+    "step": 871,
+    "checkpoint": "results/formal/reveal/seed42/label10/lp/step871",
+    "round": 2,
+    "n": 1803,
+    "positives": 177,
+    "threshold": 0.06560482829809189,
+    "mcc": 0.2860612925533578,
+    "f1": 0.36228287841191065,
+    "precision": 0.3230088495575221,
+    "recall": 0.4124293785310734,
+    "roc_auc": 0.7213483575513722,
+    "pr_auc": 0.2811116292886911,
+    "hits_100": 37.0,
+    "recall_fpr_1pct": 0.06779661016949153,
+    "tn": 1473,
+    "fp": 153,
+    "fn": 104,
+    "tp": 73,
+    "predicted_positive_rate": 0.12534664448141986,
+    "validation_seconds": 4.450187609996647
+  },
+  "validation_seconds": 23.17477103881538,
+  "seconds": 191.06039327718318,
+  "time_source": "stage_timer+mtime_estimate",
+  "peak_mib": 5426.81982421875,
+  "teacher_seconds": 44.4,
+  "continuation_seconds": 146.66039327718318
+}
