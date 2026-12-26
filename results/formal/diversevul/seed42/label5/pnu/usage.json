@@ -1,0 +1,50 @@
+{
+  "peak_mib": 8711.708984375,
+  "sample_draws": {
+    "positive": 19544,
+    "negative": 19544,
+    "unlabeled": 39088
+  },
+  "unique_samples": {
+    "positive": 734,
+    "negative": 12292,
+    "unlabeled": 39088
+  },
+  "nu_clipped_fraction": 0.04666393778141629,
+  "updates": 2443,
+  "selected": {
+    "step": 1833,
+    "checkpoint": "results/formal/diversevul/seed42/label5/pnu/step1833",
+    "n": 32996,
+    "positives": 1767,
+    "threshold": 0.04742587357759476,
+    "mcc": 0.007531994315296389,
+    "f1": 0.10179261052510231,
+    "precision": 0.053627281285111295,
+    "recall": 0.9994340690435767,
+    "roc_auc": 0.5008479178483323,
+    "pr_auc": 0.504057071926916,
+    "hits_100": 5.363862491230308,
+    "recall_fpr_1pct": 0.0,
+    "tn": 64,
+    "fp": 31165,
+    "fn": 1,
+    "tp": 1766,
+    "predicted_positive_rate": 0.9980300642502121,
+    "validation_seconds": 36.390322017949075
+  },
+  "validation_seconds": 142.24535781890154,
+  "seconds": 533.5281694820151,
+  "time_source": "stage_timer",
+  "inference": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "n": 32550,
+    "batch_size": 128,
+    "parameters": 124647170,
+    "encoders": 1,
+    "inference_seconds": 32.29342200793326,
+    "ms_per_function": 0.992117419598564,
+    "peak_inference_mib": 2074.11572265625
+  },
+  "checkpoint": "results/formal/diversevul/seed42/label5/pnu/step1833/model.safetensors"
+}
