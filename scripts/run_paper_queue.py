@@ -39,7 +39,7 @@ def publish(title, paths):
     if git('branch', '--show-current') != 'main' or git('diff', '--cached', '--name-only'):
         raise RuntimeError('Publication requires main and an empty index')
     files = sorted({str(p) for p in paths if p.is_file() and not p.is_symlink()})
-    if any(Path(p).stat().st_size > 6_000_000 or Path(p).suffix not in ('.csv','.json','.md') for p in files):
+    if any(Path(p).stat().st_size > 6_000_000 or Path(p).suffix not in ('.csv','.json','.md','.svg') for p in files):
         raise ValueError('Unexpected report type or size')
     git('add', '-f', '--', *files)
     git('diff', '--cached', '--check')
@@ -118,10 +118,28 @@ def jobs():
                 tasks.append((d,seed,100,['full']))
     def order(job):
         d,s,p,methods = job
-        # Short end-to-end checks first, then prioritize large jobs to balance both workers.
-        first = d=='reveal' and p==10 and s==42
-        return (not first, d!='diversevul', -p, s, methods[0])
+        return (d!='diversevul',-p,s,methods[0])
     return sorted(tasks,key=order)
+
+
+def phases(tasks):
+    # Finish reporting completed training before dispatching new work.
+    ready,priority,rest = [],[],[]
+    for d,s,p,methods in tasks:
+        remaining = []
+        for method in methods:
+            root = Path(d)/f'seed{s}'
+            if method in CODEBERT_ARMS.values():
+                folder = FORMAL/root if p==100 else FORMAL/root/f'label{p}/epochs'
+            else:
+                folder = ROOT/root/f'label{p}'
+            if (folder/method/'training.json').is_file():
+                ready.append((d,s,p,[method]))
+            else:
+                remaining.append(method)
+        if remaining:
+            (priority if p==5 else rest).append((d,s,p,remaining))
+    return ready,priority,rest
 
 
 def dispatch(gpu, pending, send, stopped):
@@ -163,6 +181,21 @@ def dispatch(gpu, pending, send, stopped):
             report(dataset,seed,rate,method,out,send)
 
 
+def run_batch(tasks,send):
+    if not tasks:
+        return
+    pending = deque(tasks)
+    print('Pending',sum(len(job[3]) for job in pending),'runs in',len(pending),'groups',flush=True)
+    stopped = Event()
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        workers = [pool.submit(dispatch,gpu,pending,send,stopped) for gpu in (0,1)]
+        for worker in as_completed(workers):
+            if worker.exception():
+                stopped.set()
+                print('Queue worker failed',repr(worker.exception()),file=sys.stderr,flush=True)
+            worker.result()
+
+
 def final_tables(send):
     invoke('analyze_formal')
     invoke('summarize')
@@ -188,16 +221,18 @@ def main():
         simulated = read_csv(RESULTS/'sampling.csv')
         if len(simulated)!=351 or any(float(r['coverage'])!=1 for r in simulated):
             raise ValueError('Run scripts.check_sampling before training')
-        pending = deque(jobs())
-        print('Pending',sum(len(job[3]) for job in pending),'runs in',len(pending),'groups',flush=True)
-        stopped = Event()
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            workers = [pool.submit(dispatch,gpu,pending,args.publish,stopped) for gpu in (0,1)]
-            for worker in as_completed(workers):
-                if worker.exception():
-                    stopped.set()
-                    print('Queue worker failed',repr(worker.exception()),file=sys.stderr,flush=True)
-                worker.result()
+        ready,priority,rest = phases(jobs())
+        run_batch(ready,args.publish)
+        run_batch(priority,args.publish)
+        if any(p==5 for _,_,p,_ in jobs()):
+            raise ValueError('Incomplete 5% matrix')
+        invoke('summarize_five')
+        if args.publish:
+            folder = RESULTS/'five_percent'
+            publish('Verify all 45 five-percent runs, validation curves and paired VulFold changes',
+                    [*SUMMARY,*BASE_TABLES,folder/'README.md',folder/'validation.svg',*folder.glob('*.csv')])
+        print('5% matrix complete',flush=True)
+        run_batch(rest,args.publish)
         final_tables(args.publish)
 
 
