@@ -17,8 +17,9 @@ from src.io_utils import read_csv, table
 RESULTS = Path('results')
 ROOT = RESULTS/'crossvul'
 FORMAL = RESULTS/'formal'
-ARCHIVE = RESULTS/'baseline_reproduction/unified'
 SERIAL = Lock()
+CODEBERT_ARMS = {'Supervised':'supervised','Standard SSL':'standard','PNU':'pnu','LP':'lp',
+                 'Full Supervised':'full'}
 
 
 def invoke(module, args=(), gpu=None):
@@ -64,7 +65,7 @@ def publish(title, paths):
 
 
 def baseline_files():
-    paths = [FORMAL/name for name in ('README.md','seed_runs.csv','seed_metrics.csv','aggregate.csv')]
+    paths = [FORMAL/name for name in ('README.md','seed_runs.csv','seed_metrics.csv','aggregate.csv','selection_changes.csv','selection_summary.csv')]
     for run in read_csv(FORMAL/'seed_runs.csv'):
         if run['status'] == 'pending':
             continue
@@ -74,14 +75,15 @@ def baseline_files():
             path = Path(run['config'])
             paths.append(path)
             paths.extend(path.parent/name for name in ('usage.json','teacher_usage.json','standard_usage.json',
-                                                      'supervised_usage.json','standard_checkpoint.json'))
+                                                      'supervised_usage.json','standard_checkpoint.json',
+                                                      'training.json','validation.json','candidates.csv','risks.csv'))
     return paths
 
 
 def result_files():
     from scripts.summarize import METHODS
     names = {name: key for key, name in METHODS.items()}
-    paths = [RESULTS/name for name in ('README.md','per_seed.csv','aggregate.csv','paired.csv','deltas.csv')]
+    paths = [RESULTS/name for name in ('README.md','per_seed.csv','aggregate.csv','paired.csv','deltas.csv','full_paired.csv','full_deltas.csv')]
     for row in read_csv(RESULTS/'per_seed.csv'):
         key = names.get(row['method'])
         if not key:
@@ -94,10 +96,10 @@ def result_files():
     return paths
 
 
-def report(title, send, *, formal=False):
+def report(title, send, *, formal=None):
     with SERIAL:
         if formal:
-            invoke('analyze_formal', ['--partial'])
+            invoke('analyze_formal', ['--partial','--update',*formal])
         invoke('summarize')
         if send:
             publish(title, result_files() + (baseline_files() if formal else []))
@@ -123,19 +125,20 @@ def experiment(dataset, seed, rate, method, gpu, send):
 
 
 def pending_baselines():
-    # One invocation trains the shared teacher and both supervised/SSL continuations.
-    modules = {'Supervised':'run_baseline_benchmarks', 'Standard SSL':'run_baseline_benchmarks',
-               'Full Supervised':'run_baseline_benchmarks', 'PILOT':'run_formal_pilot', 'SSVD':'run_formal_ssvd'}
+    modules = {**CODEBERT_ARMS,'PILOT':'run_formal_pilot','SSVD':'run_formal_ssvd'}
     jobs = set()
-    for row in read_csv(FORMAL/'seed_runs.csv'):
-        if row['status'] == 'pending':
-            jobs.add((modules[row['method']], row['dataset'], int(row['seed']), int(row['percent'])))
+    rows = read_csv(FORMAL/'seed_runs.csv')
+    if len(rows)!=len(SEEDS)*len(DATASETS)*(6*len(RATES)+1):
+        raise ValueError('Initialize the current matrix with scripts.analyze_formal --partial')
+    for row in rows:
+        if row['status']=='pending':
+            jobs.add((modules[row['method']],row['dataset'],int(row['seed']),int(row['percent'])))
     def priority(job):
-        module, dataset, seed, rate = job
-        # Start long DiverseVul runs early so short jobs can fill either GPU later.
-        return (module!='run_baseline_benchmarks', rate!=5 if module=='run_baseline_benchmarks' else False,
-                -DATASETS.index(dataset), -rate, seed, module)
-    return sorted(jobs, key=priority)
+        module,dataset,seed,rate = job
+        # Exercise the four selection paths on short jobs before dispatching the larger data.
+        first = dataset=='reveal' and seed==42 and rate in (10,100)
+        return (not first, -DATASETS.index(dataset),seed,rate,module)
+    return sorted(jobs,key=priority)
 
 
 def artifacts(job):
@@ -143,9 +146,6 @@ def artifacts(job):
     suffix = Path(dataset)/f'seed{seed}'
     if rate != 100:
         suffix /= f'label{rate}'
-    if module == 'run_baseline_benchmarks':
-        names = ('full',) if rate==100 else ('supervised','standard')
-        return [ARCHIVE/suffix/f'{name}.json' for name in names]
     # Includes an official termination without a usable teacher.
     return [FORMAL/suffix/module.removeprefix('run_formal_')/'usage.json']
 
@@ -173,7 +173,8 @@ def finish_baseline(job, send):
     module, dataset, seed, rate = job
     if not all(p.is_file() for p in artifacts(job)):
         raise RuntimeError(f'Training exited without a terminal record for {job}')
-    report(f'Report {module} on {dataset} {rate}% seed {seed}', send, formal=True)
+    report(f'Report {module} on {dataset} {rate}% seed {seed}', send,
+           formal=(dataset,seed,rate,module.removeprefix('run_formal_')))
 
 
 def watch_baseline(job, send):
@@ -202,7 +203,11 @@ def dispatch(gpu, pending, send):
             continue
         if not all(p.is_file() for p in artifacts(job)):
             print(datetime.now(timezone.utc), gpu, dataset, rate, seed, module, flush=True)
-            invoke(module, [dataset, '--seed', seed, '--percent', rate], gpu)
+            args = [dataset, '--seed', seed, '--percent', rate]
+            if module in CODEBERT_ARMS.values():
+                invoke('run_formal_codebert',[*args,'--method',module],gpu)
+            else:
+                invoke(module,args,gpu)
         finish_baseline(job, send)
 
 

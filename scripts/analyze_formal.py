@@ -1,7 +1,6 @@
 """Verify formal checkpoints and selection records and regenerate the three comparison tables."""
 import argparse
 import json
-from datetime import datetime
 from math import ceil
 from pathlib import Path
 from statistics import mean, stdev
@@ -11,10 +10,11 @@ import numpy as np
 from scripts.formal_data import ARCHIVE, CODEBERT, DATASETS, RATES, ROOT, SEEDS, read_data
 from src.io_utils import read_csv, write_csv
 from src.evaluation import CLASSIFICATION_METRICS, budgeted_ranking, evaluate
-from src.evaluation import validation_threshold
+from src.evaluation import measures, validation_threshold
+from scripts.run_formal_codebert import POLICY, REPLAY, candidate_steps, configuration, output, replay_paths
 from scripts.run_baseline_benchmarks import confidence_selection
 
-NAMES = {'full':'Full Supervised', 'supervised':'Supervised', 'standard':'Standard SSL', 'pilot':'PILOT', 'ssvd':'SSVD'}
+NAMES = {'full':'Full Supervised', 'supervised':'Supervised', 'standard':'Standard SSL', 'pnu':'PNU', 'lp':'LP', 'pilot':'PILOT', 'ssvd':'SSVD'}
 TITLES = {'devign':'Devign','reveal':'ReVeal','diversevul':'DiverseVul'}
 KEYS = (*CLASSIFICATION_METRICS, 'recall_fpr_1pct', 'hits_100')
 
@@ -65,8 +65,6 @@ def archived(dataset, rate, rows, parts, labels, seed):
                     panel_size=2048, visible_pn={'0':len(labels)-sum(labels.values()),'1':sum(labels.values())}).items():
         check(cfg[k]==v, root)
     teacher = root/'teacher'
-    begin = root/'config.json'
-    time_source = 'mtime_estimate'
     if rate==10 and cfg.get('archived_teacher'):
         teacher = Path(cfg['archived_teacher'])
         source = read(teacher.parent/'config.json')
@@ -79,18 +77,10 @@ def archived(dataset, rate, rows, parts, labels, seed):
               and source.get('supcon_weight',0)==0, teacher)
         check({int(r['source_row']):int(r['label']) for r in read_csv(begin)}
               == {rows[i].source_row:y for i,y in labels.items()}, teacher)
-        # Subsequent review runs could rewrite labeled.csv. Use the archived interval.
-        interval, = (r for r in read_csv(ROOT/'teacher_intervals.csv') if r['teacher']==str(teacher))
-        shared = (datetime.fromisoformat(interval['weights_utc']) -
-                  datetime.fromisoformat(interval['start_utc'])).total_seconds()
-        time_source = interval['time_source']
-    else:
-        if rate==30 and dataset=='diversevul':
-            # The config preceded a separate SSVD run. This teacher started after writing the labels.
-            begin = root/'labeled.csv'
-        shared = (teacher/'model.safetensors').stat().st_mtime - begin.stat().st_mtime
     check((teacher/'model.safetensors').is_file(),teacher)
-    check(shared>0,teacher)
+    # Preserve previously published costs. Replaying validation must never redate training.
+    records = {r['method']:r for r in read_csv(ROOT/'previous.csv') if
+               (r['dataset'],r['seed'],r['percent'])==(dataset,str(seed),str(rate))}
     pool = sorted(set(parts['train'])-labels.keys())
     counts = [0,0]
     distinct = set()
@@ -108,21 +98,21 @@ def archived(dataset, rate, rows, parts, labels, seed):
             counts[c] += int((pred[chosen]==c).sum())
         check((root/f'standard_round{r:02d}'/'model.safetensors').is_file(),root)
         check((root/('supervised' if r==3 else f'supervised_round{r:02d}')/'model.safetensors').is_file(),root)
-    for arm, previous, last in [('supervised','teacher','supervised'), ('standard','supervised','standard_round03')]:
+    for arm,last in [('supervised','supervised'), ('standard','standard_round03')]:
         checkpoint = root/last/'model.safetensors'
         if arm=='standard':
             check(read(root/'standard_checkpoint.json')['path']==str(checkpoint.parent),checkpoint)
-        elapsed = checkpoint.stat().st_mtime - (root/f'{previous}.json').stat().st_mtime
-        check(elapsed>0, checkpoint)
-        resource = root/f'{arm}_usage.json'
-        measured = read(resource) if resource.is_file() else {}
-        yield arm,root,arm,dict(status='complete',peak_mib=measured.get('peak_mib'),updates=steps+768,rounds=3,epochs=None,teacher_updates=steps,
+        old = records[NAMES[arm]]
+        check(old['checkpoint']==str(checkpoint) and old['teacher']==str(teacher)
+              and int(old['step'])==steps+768 and float(old['seconds'])>0,root)
+        yield arm,root,arm,dict(status='complete',peak_mib=float(old['peak_mib']) if old['peak_mib'] else None,
+                              updates=steps+768,rounds=3,epochs=None,teacher_updates=steps,
                               pseudo_positive=counts[1] if arm=='standard' else 0,
                               pseudo_negative=counts[0] if arm=='standard' else 0,
                               pseudo_unique=len(distinct) if arm=='standard' else 0,
-                              seconds=measured.get('seconds',round(elapsed+shared,1)),
-                              time_source='stage_timer' if measured else time_source,
-                              continuation_seconds=round(elapsed,1), teacher_seconds=round(shared,1), checkpoint=str(checkpoint), teacher=str(teacher))
+                              seconds=float(old['seconds']),time_source=old['time_source'],
+                              continuation_seconds=float(old['continuation_seconds']),
+                              teacher_seconds=float(old['teacher_seconds']),checkpoint=str(checkpoint),teacher=str(teacher))
 
 
 def official(dataset, rate, rows, labels, train, seed):
@@ -199,25 +189,78 @@ def official(dataset, rate, rows, labels, train, seed):
             checkpoint=stats['checkpoint'],**details)
 
 
-def full_reference(dataset, seed, parts):
-    root = ARCHIVE/dataset/f'seed{seed}'
-    if not (root/'full.json').is_file():
-        yield 'full',root,None,dict(status='pending')
-        return
-    cfg = read(root/'full_config.json')
-    batch = 32 if dataset=='diversevul' else 16
-    steps = ceil(len(parts['train'])/batch)
-    settings = dict(dataset=dataset, seed=seed, model=str(CODEBERT), max_length=512, binary_bce=True,
-                    batch_size=batch, steps=steps, warmup_steps=round(steps/10), learning_rate=2e-5, weight_decay=.01)
-    weight = root/'full/model.safetensors'
-    check(weight.is_file() and all(cfg[k]==v for k,v in settings.items()),root)
-    elapsed = weight.stat().st_mtime-(root/'full_config.json').stat().st_mtime
-    check(elapsed>0,root)
-    yield 'full',root,'full',dict(status='complete',updates=steps,seconds=round(elapsed,1),
-                                time_source='mtime_estimate',checkpoint=str(weight))
+def selected_run(dataset, rate, rows, parts, labels, seed, arm, source):
+    folder = output(dataset,seed,rate,arm)
+    if not (folder/'usage.json').exists():
+        return arm, folder, None, dict(status='pending')
+    cfg = read(folder/'config.json')
+    expected = configuration(dataset,seed,rate,arm,len(parts['train']),labels,source)
+    check(cfg==expected,folder)
+    usage = read(folder/'usage.json')
+    history = read(folder/'validation.json')
+    steps = candidate_steps(cfg)
+    check([v['step'] for v in history]==steps and usage['updates']==steps[-1],folder)
+    selected = max(history,key=lambda v:v['pr_auc'])
+    ckpt = Path(selected['checkpoint'])/'model.safetensors'
+    check(usage['selected']==selected and str(ckpt)==usage['checkpoint'] and ckpt.is_file(),folder)
+    candidates = read_csv(folder/'candidates.csv')
+    ids = [(rows[i].source_row,rows[i].label) for i in parts['valid']]
+    check([(int(r['source_row']),int(r['label'])) for r in candidates]==ids,folder)
+    truth = [y for _,y in ids]
+    for i,v in enumerate(history):
+        path = Path(v['checkpoint'])
+        if arm in REPLAY:
+            check(path==replay_paths(cfg)[i],folder)
+        elif arm=='lp' and i==0:
+            check(path==Path(cfg['teacher']),folder)
+        else:
+            check(path==folder/f"step{v['step']}",folder)
+        check((path/'model.safetensors').is_file(),path)
+        p = np.array([float(r[str(v['step'])]) for r in candidates])
+        m = measures(truth,p,validation_threshold(truth,p))
+        check(all(value==v[k] for k,value in m.items()),folder)
+    saved = read(folder/'final.json')
+    valid = [r for r in read_csv(folder/'final_predictions.csv') if r['split']=='valid']
+    check([(int(r['source_row']),float(r['probability'])) for r in valid]==
+          [(i,float(r[str(selected['step'])])) for (i,_),r in zip(ids,candidates,strict=True)]
+          and saved['threshold']==selected['threshold'],folder)
+    cost = usage['inference']
+    check(cost['n']==len(parts['test']) and cost['inference_seconds']>0 and cost['peak_inference_mib']>0
+          and usage['seconds']>0 and (arm in REPLAY or usage['peak_mib']>0),folder)
+    stats = dict(status='complete', peak_mib=usage['peak_mib'], updates=usage['updates'],
+                 seconds=usage['seconds'],time_source=usage['time_source'],checkpoint=str(ckpt),
+                 selection_policy=POLICY,candidates=len(history),selected_step=selected['step'],
+                 selected_epoch=selected.get('epoch'),selected_round=selected.get('round'),
+                 validation_seconds=usage['validation_seconds'], replay_seconds=usage.get('replay_seconds'))
+    if arm in REPLAY:
+        check(all(usage[k]==source[k] for k in ('seconds','time_source','peak_mib','teacher_seconds','continuation_seconds'))
+              and usage['replay_seconds']>=usage['validation_seconds']>0,folder)
+    if arm=='full':
+        check([v['epoch'] for v in history]==[1,2,3,4,5] and history[-1]['lr']==0
+              and usage['draws']==5*len(labels),folder)
+        stats.update(epochs=5)
+    elif arm=='pnu':
+        risks = read_csv(folder/'risks.csv')
+        check(len(risks)==steps[-1] and all(int(r['update'])==i and
+              abs(float(r['loss'])-.5*(float(r['pn'])+float(r['nnnu'])))<1e-6 for i,r in enumerate(risks,1)),folder)
+        check(usage['sample_draws']==dict(positive=steps[-1]*8,negative=steps[-1]*8,unlabeled=steps[-1]*16),folder)
+    else:
+        check([v['round'] for v in history]==[0,1,2,3],folder)
+        stats.update(rounds=3,teacher=cfg['teacher'],teacher_updates=cfg['teacher_updates'],
+                     teacher_seconds=usage['teacher_seconds'],continuation_seconds=usage['continuation_seconds'])
+        if arm=='lp':
+            rounds = usage['rounds']
+            check(len(rounds)==3 and all(r['round']==i and r['updates']==256 and r['labeled']==len(labels)
+                  and r['nodes']==len(parts['train'])==r['labeled']+r['pseudo_positive']+r['pseudo_negative']+r['unreachable']
+                  and np.isclose(np.mean(r['class_weights']),1.) for i,r in enumerate(rounds,1)),folder)
+            stats.update(pseudo_positive=sum(r['pseudo_positive'] for r in rounds),
+                         pseudo_negative=sum(r['pseudo_negative'] for r in rounds))
+        else:
+            stats.update({k:source[k] for k in ('pseudo_positive','pseudo_negative','pseudo_unique')})
+    return arm,folder,'final',stats
 
 
-def collect(dataset, seed):
+def collect(dataset, seed, only=None):
     rows, parts, budgets = read_data(dataset, seed)
     splits = {s:{rows[i].source_row for i in parts[s]} for s in ('valid','test')}
     y = {rows[i].source_row:rows[i].label for s in splits for i in parts[s]}
@@ -231,9 +274,23 @@ def collect(dataset, seed):
         check(views['dedup'] < splits['test'],dataset)
     budgets[100] = {i:rows[i].label for i in parts['train']}
     for rate, labels in budgets.items():
-        sources = (full_reference(dataset,seed,parts) if rate==100 else
-                   [*archived(dataset,rate,rows,parts,labels,seed), *official(dataset,rate,rows,labels,parts['train'],seed)])
+        if only and rate!=only[0]:
+            continue
+        sources = []
+        if rate==100:
+            sources.append(selected_run(dataset,rate,rows,parts,labels,seed,'full',None))
+        else:
+            original = {arm:stats for arm,_,_,stats in archived(dataset,rate,rows,parts,labels,seed)}
+            for arm in (*REPLAY,'pnu','lp'):
+                if only and arm!=only[1]:
+                    continue
+                source = original.get('standard' if arm=='lp' else arm)
+                sources.append(selected_run(dataset,rate,rows,parts,labels,seed,arm,source))
+            if not only or only[1] in ('pilot','ssvd'):
+                sources.extend(official(dataset,rate,rows,labels,parts['train'],seed))
         for arm,folder,name,stats in sources:
+            if only and arm!=only[1]:
+                continue
             run = dict(dataset=dataset, seed=seed, percent=rate, method=NAMES[arm], positive=sum(labels.values()),
                        negative=0 if arm=='pilot' else len(labels)-sum(labels.values()), **stats)
             results = []
@@ -241,7 +298,7 @@ def collect(dataset, seed):
                 path = folder/f'{name}_predictions.csv'
                 report = evaluate_saved(folder/f'{name}.json',path,y,splits)
                 scores = {int(a['source_row']):float(a['probability']) for a in read_csv(path) if a['split']=='test'}
-                run.update(threshold=report['threshold'], predictions=str(path),config=str(folder/('full_config.json' if arm=='full' else 'config.json')))
+                run.update(threshold=report['threshold'], predictions=str(path),config=str(folder/'config.json'))
                 for view, ids in views.items():
                     truth, prob = [y[i] for i in ids], np.array([scores[i] for i in ids])
                     check(((prob>=0)&(prob<=1)).all(),path)
@@ -277,13 +334,42 @@ def summary(groups):
                     yield row
 
 
+def refresh_one(dataset, seed, rate, arm):
+    # The queue serializes writers. Recheck the new run and keep already verified cells.
+    target = dataset, seed, rate, NAMES[arm]
+    def key(row):
+        return row['dataset'],row['seed'],row['percent'],row['method']
+    previous = {}
+    for row in read_csv(ROOT/'seed_metrics.csv'):
+        previous.setdefault(key(row),[]).append(row)
+    fresh, = collect(dataset,int(seed),(int(rate),arm))
+    check(fresh[0]['status']!='pending',target)
+    count = 0
+    for r in read_csv(ROOT/'seed_runs.csv'):
+        if key(r)==target:
+            count += 1
+            yield fresh
+            continue
+        metrics = previous.get(key(r),[])
+        r['seed'],r['percent'] = int(r['seed']),int(r['percent'])
+        r['promoted'] = {'True':True,'False':False,'':None}[r['promoted']]
+        for m in metrics:
+            for k in KEYS:
+                m[k] = float(m[k])
+        yield r,metrics
+    check(count==1,target)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--partial',action='store_true',help='Display explicitly pending entries while training')
+    parser.add_argument('--update', nargs=4, metavar=('DATASET','SEED','PERCENT','ARM'))
     args = parser.parse_args()
-    groups = [pair for dataset in DATASETS for seed in SEEDS for pair in collect(dataset, seed)]
+    groups = (list(refresh_one(*args.update)) if args.update else
+              [pair for dataset in DATASETS for seed in SEEDS for pair in collect(dataset, seed)])
     runs = [r for r,_ in groups]
-    check(len(runs)==len(DATASETS)*len(SEEDS)*(len(RATES)*4+1),ROOT)
+    check(len(runs)==len(DATASETS)*len(SEEDS)*(len(RATES)*6+1),ROOT)
+    check(len({(r['dataset'],r['seed'],r['percent'],r['method']) for r in runs})==len(runs),ROOT)
     pending = sum(r['status']=='pending' for r in runs)
     check(args.partial or not pending, ROOT)
     aggregate = list(summary(groups))

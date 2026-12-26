@@ -1,5 +1,7 @@
 # CrossVul
 
+论文中的 VulFold 在本仓库沿用 CrossVul 名称。主方法沿用四次验证选模的既有结果。新增基线与重选进度见[正式主表](results/README.md)和[选模规则](baselines/README.md)。
+
 CrossVul 研究如何在标注有限时训练函数级漏洞检测器。下游学习只需要当前预算内的正负样本和独立验证集。最终模型是一个 CodeBERT 编码器和一个二分类头。
 
 [独立测试集主表和消融](results/README.md) · [基线协议](baselines/README.md) · [正式基线状态](results/formal/README.md) · [Devign 诊断](results/devign/README.md) · [固定划分与标记编号](splits/)
@@ -21,24 +23,13 @@ H 的训练严格使用折外特征。蒸馏目标同时使用两路分支，其
 | Devign | 0.55239 ± 0.01105 | 0.58030 ± 0.01718 | 0.61531 ± 0.00802 |
 | DiverseVul | 0.15789 ± 0.00639 | 0.16567 ± 0.00524 | 0.18071 ± 0.00244 |
 
-### 同标记预算下的比较
+### 统一选模的基线
 
-下表给出 CrossVul 减去各对照的测试 PR-AUC。按数据集、标记比例和种子一一配对，每对等权。100% Supervised 单列为参考。
-
-| 对照 | 可配对次数 | CrossVul 更高 | 平均差值 |
-|---|---:|---:|---:|
-| Supervised | 27 | 23 | +0.01853 |
-| Standard SSL | 27 | 19 | +0.01053 |
-| PILOT | 27 | 26 | +0.06651 |
-| SSVD 学生 | 17 | 16 | +0.04903 |
-
-三套数据在 5% 和 10% 下，CrossVul 的平均 PR-AUC 都高于 Supervised、Standard SSL 和 PILOT。优势大小随数据集变化。比如 5% 下相对 Standard SSL，DiverseVul 的均值提高 0.03417，Devign 仅提高 0.00258，且 Devign 只有一个种子更高。30% 下 ReVeal 低于 Supervised 0.01778，Devign 低于 Standard SSL 0.00078，DiverseVul 高于 Standard SSL 0.01811。
-
-SSVD 的 27 组中，17 组保留了学生，Devign 有 3 组只保留教师，DiverseVul 有 7 组没有教师检查点。后两类均不参与学生配对。DiverseVul 30% 没有可比较的 SSVD 学生。各组分母和结果见[正式基线记录](results/formal/README.md)。
+Supervised、Standard SSL 与 LP 从初始教师和三轮末模型中选取验证 PR-AUC 最高者。PNU 和 VulFold 比较四个等间距训练进度点。Full Supervised 比较五轮末模型。PILOT 和 SSVD 保持官方选模。旧末轮与单轮结果保存在[原成绩表](results/formal/previous.csv)，不计入统一选模的均值。
 
 ### 10% 标记的直接对照与消融
 
-每列为三个种子的平均测试 PR-AUC。去掉交叉拟合时改用折内特征训练共享头。去掉蒸馏时直接使用共享头下双教师的平均概率。
+每列为三个种子的平均测试 PR-AUC。下表的 Supervised 和 Standard SSL 列为重选前的末轮记录，统一选模结果见上方主表。去掉交叉拟合时改用折内特征训练共享头。去掉蒸馏时直接使用共享头下双教师的平均概率。
 
 | 数据集 | Supervised | Standard SSL | Direct CF-KD | 去掉交叉拟合 | 去掉蒸馏 | 解冻分类头 | CrossVul |
 |---|---:|---:|---:|---:|---:|---:|---:|

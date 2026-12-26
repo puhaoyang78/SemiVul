@@ -69,7 +69,7 @@ def finish(out, rows, parts, valid, test, checkpoint, usage):
                for s, prob in [('valid',valid), ('test',test)]
                for i,p in zip(parts[s], prob, strict=True)))
     write_json(out/'final.json', result)
-    write_json(out/'usage.json', dict(usage, checkpoint=str(checkpoint), peak_mib=torch.cuda.max_memory_allocated()/2**20))
+    write_json(out/'usage.json', {'peak_mib': torch.cuda.max_memory_allocated()/2**20, **usage, 'checkpoint': str(checkpoint)})
     print(out, result['test'], flush=True)
 
 

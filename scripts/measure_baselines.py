@@ -85,7 +85,7 @@ def main(family, seeds, folder):
     costs = read_csv(output) if output.exists() else []
     done = {r['checkpoint'] for r in costs}
     runs = [r for r in read_csv(ROOT/'seed_runs.csv') if r['method'] in FAMILIES[family]
-            and int(r['seed']) in seeds and r['predictions'] and r['checkpoint'] not in done]
+            and not r.get('selection_policy') and int(r['seed']) in seeds and r['predictions'] and r['checkpoint'] not in done]
     for dataset in DATASETS:
         subset = [r for r in runs if r['dataset']==dataset]
         if not subset:
