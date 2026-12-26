@@ -1,5 +1,5 @@
 dataset,percent,method,role,n,seeds,mcc,mcc_sd,f1,f1_sd,precision,precision_sd,recall,recall_sd,roc_auc,roc_auc_sd,pr_auc,pr_auc_sd,recall_fpr_1pct,recall_fpr_1pct_sd,hits_100,hits_100_sd
-reveal,5,Supervised,model,0,,,,,,,,,,,,,,,,,
+reveal,5,Supervised,model,1,42,0.19988103563751405,,0.2980392156862745,,0.2389937106918239,,0.3958333333333333,,0.710494016883862,,0.2212431699129201,,0.06041666666666667,,37.5,
 reveal,5,Standard SSL,model,0,,,,,,,,,,,,,,,,,
 reveal,5,PNU,model,1,42,0.1593819351365217,,0.2592295345104334,,0.16053677932405566,,0.6729166666666667,,0.665563785755266,,0.18256033448530612,,0.05,,27.0,
 reveal,5,LP,model,0,,,,,,,,,,,,,,,,,
