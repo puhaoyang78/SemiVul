@@ -1,5 +1,6 @@
 """Validate four checkpoints (five for full supervision) before a single independent test."""
 import argparse
+import os
 import random
 from fcntl import LOCK_EX, LOCK_NB, flock
 from math import ceil
@@ -285,6 +286,9 @@ if __name__ == '__main__':
         parser.error('Only the full reference uses 100% of the training labels')
     if torch.cuda.device_count()!=1:
         parser.error('Choose exactly one available GPU')
+    # This runner tokenizes in the main process, with no forked data loaders.
+    os.environ.setdefault('RAYON_NUM_THREADS','8')
+    os.environ['TOKENIZERS_PARALLELISM'] = 'true'
     torch.cuda.set_device(0)
     folder = output(args.dataset,args.seed,args.percent,args.method)
     folder.mkdir(parents=True, exist_ok=True)
