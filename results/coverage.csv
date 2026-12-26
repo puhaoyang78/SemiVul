@@ -1,4 +1,13 @@
 dataset,seed,percent,stage,epoch,updates,positive,negative,draws_per_class,majority_padding,covered,coverage
+reveal,42,5,EA,1,47,40,370,376,6,410,1.0
+reveal,42,5,EA,2,47,40,370,376,6,410,1.0
+reveal,42,5,EA,3,47,40,370,376,6,410,1.0
+reveal,42,5,EB,1,47,39,370,376,6,409,1.0
+reveal,42,5,EB,2,47,39,370,376,6,409,1.0
+reveal,42,5,EB,3,47,39,370,376,6,409,1.0
+reveal,42,5,head,1,47,79,740,752,12,819,1.0
+reveal,42,5,head,2,47,79,740,752,12,819,1.0
+reveal,42,5,head,3,47,79,740,752,12,819,1.0
 reveal,42,10,EA,1,93,79,740,744,4,819,1.0
 reveal,42,10,EA,2,93,79,740,744,4,819,1.0
 reveal,42,10,EA,3,93,79,740,744,4,819,1.0
