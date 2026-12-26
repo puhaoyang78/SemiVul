@@ -116,7 +116,7 @@ devign,123456,100,Full Supervised,8950,10627,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 diversevul,42,5,Supervised,734,12292,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 diversevul,42,5,Standard SSL,734,12292,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 diversevul,42,5,LP,734,12292,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
-diversevul,42,5,PNU,734,12292,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
+diversevul,42,5,PNU,734,12292,complete,6148,,4,,,,1241.8238354851492,stage_timer,,results/formal/diversevul/seed42/label5/epochs/pnu/step6148/model.safetensors,8712.02783203125,,0.04958902671933174,results/formal/diversevul/seed42/label5/epochs/pnu/final_predictions.csv,results/formal/diversevul/seed42/label5/epochs/pnu/config.json,,,,,,,max_valid_pr_auc_earliest,4,6148,4,,142.84031326230615,90.29592894995585
 diversevul,42,5,PILOT,734,0,complete,54898,5,20,40710,138,47352,43560.6,stage_timer,27088.2,results/formal/diversevul/seed42/label5/pilot/mixed/checkpoint-best-acc/model.bin,,47490,0.999393105506897,results/formal/diversevul/seed42/label5/pilot/final_predictions.csv,results/formal/diversevul/seed42/label5/pilot/config.json,,,,,,,,,,,,,
 diversevul,42,5,SSVD,734,12292,no_teacher_checkpoint,17034,0,34,17034,0,0,11189.3574419301,stage_timer,11189.4,,,0,,,results/formal/diversevul/seed42/label5/ssvd/config.json,0,,0,0,,,,,,,,,
 diversevul,42,10,Supervised,1469,24584,pending,,,,,,,,,,,,,,,,,,,,,,,,,,,,
