@@ -1,0 +1,40 @@
+{
+  "seconds": 35.079887945670635,
+  "steps": 279,
+  "epochs": [
+    {
+      "epoch": 1,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    }
+  ],
+  "labeled": 819,
+  "positives": 79,
+  "prior": 0.09645909645909646,
+  "peak_mib": 5432.56884765625
+}
