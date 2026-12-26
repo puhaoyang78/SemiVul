@@ -1,0 +1,96 @@
+{
+  "peak_mib": 8702.115234375,
+  "sampling": [
+    {
+      "epoch": 1,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 4,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    }
+  ],
+  "sample_draws": {
+    "positive": 2976,
+    "negative": 2976,
+    "unlabeled": 5952
+  },
+  "unique_samples": {
+    "positive": 79,
+    "negative": 740,
+    "unlabeled": 5952
+  },
+  "nu_clipped_fraction": 0.3844086021505376,
+  "seconds": 134.18289754725993,
+  "updates": 372,
+  "selected": {
+    "step": 93,
+    "checkpoint": "results/formal/reveal/seed123456/label5/epochs/pnu/step93",
+    "epoch": 1,
+    "lr": 1.665671641791045e-05,
+    "optimization_seconds": 16.35522138606757,
+    "validation_seconds": 7.66308617638424,
+    "n": 1803,
+    "positives": 177,
+    "threshold": 0.08882028609514236,
+    "mcc": 0.22549855162011712,
+    "f1": 0.293491124260355,
+    "precision": 0.18562874251497005,
+    "recall": 0.7005649717514124,
+    "roc_auc": 0.7157594457300505,
+    "pr_auc": 0.22593603475392865,
+    "hits_100": 28.000000000000004,
+    "recall_fpr_1pct": 0.062146892655367235,
+    "tn": 1082,
+    "fp": 544,
+    "fn": 53,
+    "tp": 124,
+    "predicted_positive_rate": 0.3704936217415419
+  },
+  "validation_seconds": 32.52275541378185,
+  "preparation_seconds": 6.0126152210868895,
+  "time_source": "stage_timer",
+  "inference": {
+    "gpu": "NVIDIA GeForce RTX 4090",
+    "n": 4547,
+    "batch_size": 128,
+    "parameters": 124647170,
+    "encoders": 1,
+    "inference_seconds": 4.446890136692673,
+    "ms_per_function": 0.9779833157450347,
+    "peak_inference_mib": 3041.06005859375
+  },
+  "checkpoint": "results/formal/reveal/seed123456/label5/epochs/pnu/step93/model.safetensors"
+}
