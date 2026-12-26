@@ -1,0 +1,85 @@
+{
+  "sampling": [
+    {
+      "epoch": 1,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 4,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    }
+  ],
+  "sample_draws": {
+    "positive": 2144,
+    "negative": 2144,
+    "unlabeled": 4288
+  },
+  "unique_samples": {
+    "positive": 448,
+    "negative": 532,
+    "unlabeled": 4288
+  },
+  "nu_clipped_fraction": 0.0037313432835820895,
+  "seconds": 114.48905333224684,
+  "updates": 268,
+  "selected": {
+    "step": 268,
+    "checkpoint": "results/formal/devign/seed123456/label5/epochs/pnu/step268",
+    "epoch": 4,
+    "lr": 0.0,
+    "optimization_seconds": 10.681654083076864,
+    "validation_seconds": 9.055397547781467,
+    "n": 2447,
+    "positives": 1119,
+    "threshold": 0.791176438331604,
+    "mcc": 0.06849638489192862,
+    "f1": 0.15491866769945778,
+    "precision": 0.5813953488372093,
+    "recall": 0.08936550491510277,
+    "roc_auc": 0.5271790917019283,
+    "pr_auc": 0.4921716032293332,
+    "hits_100": 56.00000000000001,
+    "recall_fpr_1pct": 0.021447721179624665,
+    "tn": 1256,
+    "fp": 72,
+    "fn": 1019,
+    "tp": 100,
+    "predicted_positive_rate": 0.07029015120555783
+  },
+  "validation_seconds": 31.345361900981516,
+  "preparation_seconds": 6.7108411602675915,
+  "time_source": "stage_timer",
+  "peak_mib": 8702.1025390625
+}
