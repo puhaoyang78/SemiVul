@@ -1,0 +1,33 @@
+{
+  "draws": 1302670,
+  "seconds": 4661.481507896911,
+  "updates": 40710,
+  "selected": {
+    "step": 16284,
+    "checkpoint": "results/formal/diversevul/seed42/full/step16284",
+    "epoch": 2,
+    "lr": 1.3333333333333333e-05,
+    "optimization_seconds": 889.6165816779248,
+    "validation_seconds": 40.460317024961114,
+    "n": 32996,
+    "positives": 1767,
+    "threshold": 0.03676946461200714,
+    "mcc": 0.21451969284798586,
+    "f1": 0.24115672605215596,
+    "precision": 0.1562134136143168,
+    "recall": 0.5285795132993775,
+    "roc_auc": 0.7779280874257405,
+    "pr_auc": 0.19105754002290504,
+    "hits_100": 41.0,
+    "recall_fpr_1pct": 0.09451046972269384,
+    "tn": 26184,
+    "fp": 5045,
+    "fn": 833,
+    "tp": 934,
+    "predicted_positive_rate": 0.18120378227663958
+  },
+  "validation_seconds": 184.10461798496544,
+  "preparation_seconds": 204.44254333386198,
+  "time_source": "stage_timer",
+  "peak_mib": 8728.0068359375
+}
