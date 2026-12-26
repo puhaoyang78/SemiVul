@@ -222,6 +222,8 @@ def render(summary, tests, pairs):
                     f"{cell(row,'pr_auc')} | {cell(row,'mcc')} | {row['pr_auc_wins']}/{row['n_seeds']} |")
     if (ROOT/'full_paired.csv').exists():
         text.extend(['','[各预算主方法减 100% 全监督](full_paired.csv) · [跨预算参考差值汇总](full_deltas.csv)'])
+    if sum(r['percent']==5 and r['method'] in ('CrossVul','Supervised','Standard SSL','LP','PNU') for r in tests)==45:
+        text.extend(['','[5% 逐种子指标、学习曲线和 VulFold 新旧协议配对](five_percent/README.md)'])
     if progress == len(DATASETS)*len(RATES):
         text.extend(['', *first_round(tests)])
     (ROOT/'README.md').write_text('\n'.join(text)+'\n')
