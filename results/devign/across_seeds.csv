@@ -11,6 +11,18 @@ Standard SSL,5,high_other_positive,1027,1027,1029.0,65.0,"{""FFmpeg"": 463, ""qe
 Standard SSL,5,top100_tp,49,49,1670.0,40.0,"{""FFmpeg"": 21, ""qemu"": 28}",45
 Standard SSL,5,top100_fp,0,0,,,{},0
 Standard SSL,5,top100_other_positive,1070,1070,1005.5,65.0,"{""FFmpeg"": 486, ""qemu"": 584}",590
+PILOT,5,high_tp,355,355,2093.0,117.0,"{""FFmpeg"": 156, ""qemu"": 199}",243
+PILOT,5,high_fp,415,0,1803.0,103.0,"{""FFmpeg"": 127, ""qemu"": 288}",228
+PILOT,5,high_other_positive,764,764,670.5,43.0,"{""FFmpeg"": 351, ""qemu"": 413}",439
+PILOT,5,top100_tp,0,0,,,{},0
+PILOT,5,top100_fp,0,0,,,{},0
+PILOT,5,top100_other_positive,1119,1119,1039.0,65.0,"{""FFmpeg"": 507, ""qemu"": 612}",624
+SSVD,5,high_tp,48,48,881.5,46.5,"{""FFmpeg"": 25, ""qemu"": 23}",43
+SSVD,5,high_fp,35,0,869.0,59.0,"{""FFmpeg"": 8, ""qemu"": 27}",31
+SSVD,5,high_other_positive,1071,1071,1071.0,65.0,"{""FFmpeg"": 482, ""qemu"": 589}",596
+SSVD,5,top100_tp,3,3,337.0,11.0,"{""FFmpeg"": 1, ""qemu"": 2}",3
+SSVD,5,top100_fp,0,0,,,{},0
+SSVD,5,top100_other_positive,1116,1116,1040.0,65.0,"{""FFmpeg"": 506, ""qemu"": 610}",622
 Supervised,10,high_tp,99,99,1003.0,42.0,"{""FFmpeg"": 36, ""qemu"": 63}",85
 Supervised,10,high_fp,5,0,685.0,41.0,"{""qemu"": 5}",5
 Supervised,10,high_other_positive,1020,1020,1069.5,67.0,"{""FFmpeg"": 471, ""qemu"": 549}",554
@@ -23,6 +35,12 @@ Standard SSL,10,high_other_positive,1010,1010,1070.5,67.0,"{""FFmpeg"": 469, ""q
 Standard SSL,10,top100_tp,66,66,1133.5,33.5,"{""FFmpeg"": 28, ""qemu"": 38}",60
 Standard SSL,10,top100_fp,0,0,,,{},0
 Standard SSL,10,top100_other_positive,1053,1053,1033.0,67.0,"{""FFmpeg"": 479, ""qemu"": 574}",578
+PILOT,10,high_tp,286,286,2046.5,111.0,"{""FFmpeg"": 176, ""qemu"": 110}",202
+PILOT,10,high_fp,291,0,1872.0,109.0,"{""FFmpeg"": 128, ""qemu"": 163}",179
+PILOT,10,high_other_positive,833,833,746.0,48.0,"{""FFmpeg"": 331, ""qemu"": 502}",471
+PILOT,10,top100_tp,2,2,1759.0,120.0,"{""FFmpeg"": 1, ""qemu"": 1}",2
+PILOT,10,top100_fp,2,0,5170.5,261.0,"{""FFmpeg"": 2}",2
+PILOT,10,top100_other_positive,1117,1117,1039.0,65.0,"{""FFmpeg"": 506, ""qemu"": 611}",624
 Supervised,30,high_tp,135,135,953.0,43.0,"{""FFmpeg"": 47, ""qemu"": 88}",107
 Supervised,30,high_fp,0,0,,,{},0
 Supervised,30,high_other_positive,984,984,1106.0,69.0,"{""FFmpeg"": 460, ""qemu"": 524}",525
@@ -35,6 +53,12 @@ Standard SSL,30,high_other_positive,980,980,1097.5,69.0,"{""FFmpeg"": 457, ""qem
 Standard SSL,30,top100_tp,81,81,1034.0,35.0,"{""FFmpeg"": 32, ""qemu"": 49}",69
 Standard SSL,30,top100_fp,0,0,,,{},0
 Standard SSL,30,top100_other_positive,1038,1038,1040.0,67.0,"{""FFmpeg"": 475, ""qemu"": 563}",569
+PILOT,30,high_tp,40,40,2709.5,162.0,"{""FFmpeg"": 40}",36
+PILOT,30,high_fp,31,0,2966.0,175.0,"{""FFmpeg"": 30, ""qemu"": 1}",31
+PILOT,30,high_other_positive,1079,1079,990.0,62.0,"{""FFmpeg"": 467, ""qemu"": 612}",594
+PILOT,30,top100_tp,24,24,2995.5,169.0,"{""FFmpeg"": 24}",21
+PILOT,30,top100_fp,22,0,3574.5,208.0,"{""FFmpeg"": 22}",22
+PILOT,30,top100_other_positive,1095,1095,1003.0,63.0,"{""FFmpeg"": 483, ""qemu"": 612}",606
 Full Supervised,100,high_tp,132,132,961.0,43.5,"{""FFmpeg"": 48, ""qemu"": 84}",106
 Full Supervised,100,high_fp,0,0,,,{},0
 Full Supervised,100,high_other_positive,987,987,1074.0,67.0,"{""FFmpeg"": 459, ""qemu"": 528}",528

@@ -21,6 +21,21 @@ H 的训练严格使用折外特征。蒸馏目标同时使用两路分支，其
 | Devign | 0.55239 ± 0.01105 | 0.58030 ± 0.01718 | 0.61531 ± 0.00802 |
 | DiverseVul | 0.15789 ± 0.00639 | 0.16567 ± 0.00524 | 0.18071 ± 0.00244 |
 
+### 同标记预算下的比较
+
+下表给出 CrossVul 减去各对照的测试 PR-AUC。按数据集、标记比例和种子一一配对，每对等权。100% Supervised 单列为参考。
+
+| 对照 | 可配对次数 | CrossVul 更高 | 平均差值 |
+|---|---:|---:|---:|
+| Supervised | 27 | 23 | +0.01853 |
+| Standard SSL | 27 | 19 | +0.01053 |
+| PILOT | 27 | 26 | +0.06651 |
+| SSVD 学生 | 17 | 16 | +0.04903 |
+
+三套数据在 5% 和 10% 下，CrossVul 的平均 PR-AUC 都高于 Supervised、Standard SSL 和 PILOT。优势大小随数据集变化。比如 5% 下相对 Standard SSL，DiverseVul 的均值提高 0.03417，Devign 仅提高 0.00258，且 Devign 只有一个种子更高。30% 下 ReVeal 低于 Supervised 0.01778，Devign 低于 Standard SSL 0.00078，DiverseVul 高于 Standard SSL 0.01811。
+
+SSVD 的 27 组中，17 组保留了学生，Devign 有 3 组只保留教师，DiverseVul 有 7 组没有教师检查点。后两类均不参与学生配对。DiverseVul 30% 没有可比较的 SSVD 学生。各组分母和结果见[正式基线记录](results/formal/README.md)。
+
 ### 10% 标记的直接对照与消融
 
 每列为三个种子的平均测试 PR-AUC。去掉交叉拟合时改用折内特征训练共享头。去掉蒸馏时直接使用共享头下双教师的平均概率。
@@ -35,7 +50,7 @@ H 的训练严格使用折外特征。蒸馏目标同时使用两路分支，其
 
 CrossVul 相对 Direct CF-KD 的 PR-AUC 在九次配对中均更高，平均提高 0.03929。两种方法在教师来源、分类头及蒸馏目标上都有差异，这个比较只能说明整体差异。单独检查冻结分类头时，九次配对中仅五次冻结更高。ReVeal 的平均增量为 0.01021，主要来自种子 42 的 0.03143，另两个种子略有下降。Devign 解冻后均值提高 0.00169。DiverseVul 冻结后均值提高 0.00083。现有结果不支持冻结分类头能稳定提升所有数据集的结论。
 
-结果随标记比例和指标变化。ReVeal 在 30% 下的 PR-AUC 三次都低于 Supervised，平均低 0.01778。Devign 在 10% 下的 PR-AUC 高于 Standard SSL，MCC 和 F1 均值则低于该对照。详见[各方法主表](results/README.md)、[逐种子差值](results/paired.csv)和[按种子配对的均值](results/deltas.csv)。
+Devign 在 10% 下的 PR-AUC 高于 Standard SSL，MCC 和 F1 均值则低于该对照。详见[各方法主表](results/README.md)、[逐种子差值](results/paired.csv)和[按种子配对的均值](results/deltas.csv)。
 
 ## 环境与数据
 

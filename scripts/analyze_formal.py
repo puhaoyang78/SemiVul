@@ -161,8 +161,10 @@ def official(dataset, rate, rows, labels, train, seed):
             if not stats['checkpoint']:
                 check(stats['status']=='no_teacher_checkpoint' and len(history)==1 and history[0]['saves']==0,root)
                 yield arm,root,None,dict(status=stats['status'],updates=stats['updates'],seconds=stats['seconds'],
+                                        time_source='stage_timer',teacher_seconds=round(history[0]['seconds'],1),
+                                        teacher_updates=history[0]['updates'],student_rounds=0,student_saves=0,
                                         epochs=history[0]['epochs'],rounds=0,config=str(root/'config.json'),
-                                        pseudo_positive=0,pseudo_negative=0,student_updates=0,**details)
+                                        pseudo_positive=0,pseudo_negative=0,pseudo_unique=0,student_updates=0,**details)
                 continue
             status=stats['status'] if stats['promoted'] else 'teacher_only/'+stats['status']
             pool = {rows[i].source_row for i in train if i not in labels}
