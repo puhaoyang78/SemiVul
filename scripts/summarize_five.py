@@ -97,6 +97,8 @@ def collect():
                 for i,v in enumerate(history,1):
                     curves.append(dict(**cell,candidate=i,step=v['step'],epoch=v.get('epoch'),
                                        round=v.get('round'),selected=v==best,threshold=v['threshold'],
+                                       pseudo_positive=v.get('pseudo_positive'),pseudo_negative=v.get('pseudo_negative'),
+                                       pool_size=v.get('pool_size'),nodes=v.get('nodes'),
                                        **{k:v[k] for k in SCORES}))
     return tests,curves,changes
 
@@ -151,7 +153,7 @@ def render(tests,comparison):
                   '## 验证集学习曲线','',
                   '横轴是候选检查点编号。VulFold 对应学生训练的 25%、50%、75%、100%，PNU 对应四个 epoch 末。其余三种方法对应初始教师和三轮续训末。横轴各点的实际更新步数因方法而异，三个面板的纵轴范围也不同。','',
                   '![三种子验证 PR-AUC 曲线](validation.svg)','',
-                  '[180 个验证点与选中位置](validation.csv) · [按候选点汇总](validation_mean.csv)','',
+                  '[180 个验证点、选中位置及 SSL 和 LP 分轮正负例数](validation.csv) · [按候选点汇总](validation_mean.csv)','',
                   '## 同一标记集下的 VulFold 新旧协议','',
                   '逐一核对旧模型与新模型的折成员、验证和测试编号及标签，并从旧预测重算分数。差值按种子先做新减旧。旧结果只出现在本节及对应比较文件中。','',
                   '| 数据集 | 旧 PR-AUC | 新 PR-AUC | Δ PR-AUC | Δ MCC | Δ F1 |',
