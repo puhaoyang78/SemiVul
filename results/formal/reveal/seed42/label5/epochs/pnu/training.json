@@ -1,0 +1,85 @@
+{
+  "sampling": [
+    {
+      "epoch": 1,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 4,
+      "updates": 93,
+      "positive": 79,
+      "negative": 740,
+      "draws_per_class": 744,
+      "majority_padding": 4,
+      "covered": 819,
+      "coverage": 1.0
+    }
+  ],
+  "sample_draws": {
+    "positive": 2976,
+    "negative": 2976,
+    "unlabeled": 5952
+  },
+  "unique_samples": {
+    "positive": 79,
+    "negative": 740,
+    "unlabeled": 5952
+  },
+  "nu_clipped_fraction": 0.15591397849462366,
+  "seconds": 122.94832775508985,
+  "updates": 372,
+  "selected": {
+    "step": 372,
+    "checkpoint": "results/formal/reveal/seed42/label5/epochs/pnu/step372",
+    "epoch": 4,
+    "lr": 0.0,
+    "optimization_seconds": 14.843067512381822,
+    "validation_seconds": 4.559594627935439,
+    "n": 1803,
+    "positives": 177,
+    "threshold": 0.055005282163619995,
+    "mcc": 0.22566750125393745,
+    "f1": 0.2836734693877551,
+    "precision": 0.17310087173100872,
+    "recall": 0.7853107344632768,
+    "roc_auc": 0.7179276030048437,
+    "pr_auc": 0.20319081567196512,
+    "hits_100": 21.0,
+    "recall_fpr_1pct": 0.04519774011299435,
+    "tn": 962,
+    "fp": 664,
+    "fn": 38,
+    "tp": 139,
+    "predicted_positive_rate": 0.4453688297282307
+  },
+  "validation_seconds": 21.857188739348203,
+  "preparation_seconds": 6.50433068908751,
+  "time_source": "stage_timer",
+  "peak_mib": 8702.115234375
+}
