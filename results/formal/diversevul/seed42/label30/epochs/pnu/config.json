@@ -1,0 +1,31 @@
+{
+  "dataset": "diversevul",
+  "seed": 42,
+  "percent": 30,
+  "arm": "pnu",
+  "model": "/home/PublicData/PHY-data/resource/codebert-base",
+  "max_length": 512,
+  "batch_size": 32,
+  "eval_batch_size": 128,
+  "bf16": true,
+  "learning_rate": 2e-05,
+  "weight_decay": 0.01,
+  "clip_grad": 1.0,
+  "train_size": 260534,
+  "labeled": 78160,
+  "positive": 4407,
+  "torch": "2.9.1+cu128",
+  "transformers": "4.57.3",
+  "selection": "max_valid_pr_auc_earliest",
+  "epochs": 4,
+  "epoch_steps": 9220,
+  "prior": 0.05638433981576254,
+  "pnu_weight": 0.5,
+  "composition": [
+    8,
+    8,
+    16
+  ],
+  "steps": 36880,
+  "warmup_steps": 3688
+}

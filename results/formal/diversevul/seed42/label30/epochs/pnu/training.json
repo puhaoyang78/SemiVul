@@ -1,0 +1,85 @@
+{
+  "sampling": [
+    {
+      "epoch": 1,
+      "updates": 9220,
+      "positive": 4407,
+      "negative": 73753,
+      "draws_per_class": 73760,
+      "majority_padding": 7,
+      "covered": 78160,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 9220,
+      "positive": 4407,
+      "negative": 73753,
+      "draws_per_class": 73760,
+      "majority_padding": 7,
+      "covered": 78160,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 9220,
+      "positive": 4407,
+      "negative": 73753,
+      "draws_per_class": 73760,
+      "majority_padding": 7,
+      "covered": 78160,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 4,
+      "updates": 9220,
+      "positive": 4407,
+      "negative": 73753,
+      "draws_per_class": 73760,
+      "majority_padding": 7,
+      "covered": 78160,
+      "coverage": 1.0
+    }
+  ],
+  "sample_draws": {
+    "positive": 295040,
+    "negative": 295040,
+    "unlabeled": 590080
+  },
+  "unique_samples": {
+    "positive": 4407,
+    "negative": 73753,
+    "unlabeled": 182374
+  },
+  "nu_clipped_fraction": 0.25225054229934923,
+  "seconds": 6236.178371381946,
+  "updates": 36880,
+  "selected": {
+    "step": 27660,
+    "checkpoint": "results/formal/diversevul/seed42/label30/epochs/pnu/step27660",
+    "epoch": 3,
+    "lr": 5.555555555555557e-06,
+    "optimization_seconds": 1467.5981270400807,
+    "validation_seconds": 37.43941166298464,
+    "n": 32996,
+    "positives": 1767,
+    "threshold": 0.1041124165058136,
+    "mcc": 0.19294732939976172,
+    "f1": 0.23953311342298908,
+    "precision": 0.21711131554737811,
+    "recall": 0.26711941143180534,
+    "roc_auc": 0.7254494669540739,
+    "pr_auc": 0.16407912826540427,
+    "hits_100": 44.0,
+    "recall_fpr_1pct": 0.07357102433503113,
+    "tn": 29527,
+    "fp": 1702,
+    "fn": 1295,
+    "tp": 472,
+    "predicted_positive_rate": 0.06588677415444297
+  },
+  "validation_seconds": 143.50897712772712,
+  "preparation_seconds": 188.15936835482717,
+  "time_source": "stage_timer",
+  "peak_mib": 8709.076171875
+}
