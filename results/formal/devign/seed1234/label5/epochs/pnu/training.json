@@ -1,0 +1,85 @@
+{
+  "sampling": [
+    {
+      "epoch": 1,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 2,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 3,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    },
+    {
+      "epoch": 4,
+      "updates": 67,
+      "positive": 448,
+      "negative": 532,
+      "draws_per_class": 536,
+      "majority_padding": 4,
+      "covered": 980,
+      "coverage": 1.0
+    }
+  ],
+  "sample_draws": {
+    "positive": 2144,
+    "negative": 2144,
+    "unlabeled": 4288
+  },
+  "unique_samples": {
+    "positive": 448,
+    "negative": 532,
+    "unlabeled": 4288
+  },
+  "nu_clipped_fraction": 0.08582089552238806,
+  "seconds": 100.56254794914275,
+  "updates": 268,
+  "selected": {
+    "step": 201,
+    "checkpoint": "results/formal/devign/seed1234/label5/epochs/pnu/step201",
+    "epoch": 3,
+    "lr": 5.560165975103735e-06,
+    "optimization_seconds": 10.759940879885107,
+    "validation_seconds": 5.946960306260735,
+    "n": 2447,
+    "positives": 1119,
+    "threshold": 0.808672308921814,
+    "mcc": 0.15154018805063227,
+    "f1": 0.08383233532934131,
+    "precision": 0.98,
+    "recall": 0.043789097408400354,
+    "roc_auc": 0.5647479327497659,
+    "pr_auc": 0.5460994755921802,
+    "hits_100": 70.0,
+    "recall_fpr_1pct": 0.050044682752457555,
+    "tn": 1327,
+    "fp": 1,
+    "fn": 1070,
+    "tp": 49,
+    "predicted_positive_rate": 0.02043318348998774
+  },
+  "validation_seconds": 32.88745333813131,
+  "preparation_seconds": 6.983571961056441,
+  "time_source": "stage_timer",
+  "peak_mib": 8702.1025390625
+}
