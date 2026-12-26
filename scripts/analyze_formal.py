@@ -79,7 +79,7 @@ def archived(dataset, rate, rows, parts, labels, seed):
               == {rows[i].source_row:y for i,y in labels.items()}, teacher)
     check((teacher/'model.safetensors').is_file(),teacher)
     # Preserve previously published costs. Replaying validation must never redate training.
-    records = {r['method']:r for r in read_csv(ROOT/'previous.csv') if
+    prior_runs = {r['method']:r for r in read_csv(ROOT/'previous.csv') if
                (r['dataset'],r['seed'],r['percent'])==(dataset,str(seed),str(rate))}
     pool = sorted(set(parts['train'])-labels.keys())
     counts = [0,0]
@@ -102,7 +102,7 @@ def archived(dataset, rate, rows, parts, labels, seed):
         checkpoint = root/last/'model.safetensors'
         if arm=='standard':
             check(read(root/'standard_checkpoint.json')['path']==str(checkpoint.parent),checkpoint)
-        old = records[NAMES[arm]]
+        old = prior_runs[NAMES[arm]]
         check(old['checkpoint']==str(checkpoint) and old['teacher']==str(teacher)
               and int(old['step'])==steps+768 and float(old['seconds'])>0,root)
         yield arm,root,arm,dict(status='complete',peak_mib=float(old['peak_mib']) if old['peak_mib'] else None,
