@@ -1,6 +1,6 @@
 # CrossVul
 
-论文中的 VulFold 在本仓库沿用 CrossVul 名称。主方法沿用四次验证选模的既有结果。新增基线与重选进度见[正式主表](results/README.md)和[选模规则](baselines/README.md)。
+VulFold 在代码和结果表中沿用 CrossVul 名称。当前实验统一按样本量计算更新预算，进度见[独立测试主表](results/README.md)。
 
 CrossVul 研究如何在标注有限时训练函数级漏洞检测器。下游学习只需要当前预算内的正负样本和独立验证集。最终模型是一个 CodeBERT 编码器和一个二分类头。
 
@@ -15,33 +15,7 @@ H 的训练严格使用折外特征。蒸馏目标同时使用两路分支，其
 
 ## 独立测试结果
 
-下表为种子 42、1234、123456 的 PR-AUC 均值 ± 样本标准差。每次训练只在验证集上选模和确定分类阈值。
-
-| 数据集 | 5% 标记 | 10% 标记 | 30% 标记 |
-|---|---:|---:|---:|
-| ReVeal | 0.26524 ± 0.01676 | 0.29936 ± 0.00690 | 0.32927 ± 0.02247 |
-| Devign | 0.55239 ± 0.01105 | 0.58030 ± 0.01718 | 0.61531 ± 0.00802 |
-| DiverseVul | 0.15789 ± 0.00639 | 0.16567 ± 0.00524 | 0.18071 ± 0.00244 |
-
-### 统一选模的基线
-
-Supervised、Standard SSL 与 LP 从初始教师和三轮末模型中选取验证 PR-AUC 最高者。PNU 和 VulFold 比较四个等间距训练进度点。Full Supervised 比较五轮末模型。PILOT 和 SSVD 保持官方选模。旧末轮与单轮结果保存在[原成绩表](results/formal/previous.csv)，不计入统一选模的均值。
-
-### 10% 标记的直接对照与消融
-
-每列为三个种子的平均测试 PR-AUC。下表的 Supervised 和 Standard SSL 列为重选前的末轮记录，统一选模结果见上方主表。去掉交叉拟合时改用折内特征训练共享头。去掉蒸馏时直接使用共享头下双教师的平均概率。
-
-| 数据集 | Supervised | Standard SSL | Direct CF-KD | 去掉交叉拟合 | 去掉蒸馏 | 解冻分类头 | CrossVul |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| ReVeal | 0.27436 | 0.27495 | 0.23156 | 0.27168 | 0.26665 | 0.28914 | 0.29936 |
-| Devign | 0.56271 | 0.57559 | 0.56379 | 0.57009 | 0.57384 | 0.58199 | 0.58030 |
-| DiverseVul | 0.16097 | 0.15367 | 0.13211 | 0.14436 | 0.15349 | 0.16484 | 0.16567 |
-
-按相同种子配对，CrossVul 的 PR-AUC 在 9 次比较中全部超过折内训练版本，8 次超过双教师。Devign 种子 123456 的双教师高出 0.00131。九组等权平均，单学生推理每条函数用时 1.10 毫秒，双教师用时 2.20 毫秒。在 RTX 4090 上用 BF16、批量 128 和动态填充测量，计时包含组批和概率收集，排除分词、加载及预热。
-
-CrossVul 相对 Direct CF-KD 的 PR-AUC 在九次配对中均更高，平均提高 0.03929。两种方法在教师来源、分类头及蒸馏目标上都有差异，这个比较只能说明整体差异。单独检查冻结分类头时，九次配对中仅五次冻结更高。ReVeal 的平均增量为 0.01021，主要来自种子 42 的 0.03143，另两个种子略有下降。Devign 解冻后均值提高 0.00169。DiverseVul 冻结后均值提高 0.00083。现有结果不支持冻结分类头能稳定提升所有数据集的结论。
-
-Devign 在 10% 下的 PR-AUC 高于 Standard SSL，MCC 和 F1 均值则低于该对照。详见[各方法主表](results/README.md)、[逐种子差值](results/paired.csv)和[按种子配对的均值](results/deltas.csv)。
+[正式主表与消融](results/README.md)按种子 42、1234、123456 报告均值和样本标准差，缺少成绩时显示实际种子数。相同标记编号的差值见[配对表](results/paired.csv)。[耗时与显存](results/costs.csv)和[逐种子明细](results/per_seed.csv)列出每种方法独立运行所需的成本。旧训练记录保留在原路径，变更前的汇总可从 Git 提交 `24aff72` 查阅。
 
 ## 环境与数据
 
@@ -69,7 +43,7 @@ Devign 的清洗输入可由 `python -m scripts.prepare_devign /path/to/40838765
 
 ```bash
 export CUDA_VISIBLE_DEVICES=0
-OUT=results/crossvul/reveal/seed42/label10
+OUT=results/vulfold/reveal/seed42/label10
 python -m scripts.prepare_data reveal --seed 42 --percent 10
 python -u -m scripts.train_crossvul reveal --seed 42 --percent 10 \
   --train data/reveal/seed42/label10.jsonl --valid data/reveal/valid.jsonl --output "$OUT"
@@ -108,12 +82,25 @@ python -m scripts.summarize
 | 初始化与优化 | 原始 CodeBERT，512 token，AdamW，学习率 2e-5，权重衰减 0.01，10% 线性预热再线性衰减，梯度裁剪 1.0 |
 | 每折编码器 | 每步 8 正例、8 负例，按该折真实正负比例加权二元交叉熵 |
 | 共享头 | 每步 16 正例、16 负例，按全部可见标记集的类别先验加权 |
-| 固定监督预算 | 每个编码器和共享头各自更新 359 步，DiverseVul 沿用原监督预算各 2443 步。所有比例相同 |
-| 学生 | 每轮独立洗牌，9 轮连续组批，每步最多 32 条。共 ceil(9 × 标记条数 / 32) 步 |
+| 监督轮次 | 每折和共享头各训练 3 个均衡采样 epoch，每轮更新 ceil(对应多数类条数 / 每批单类条数) 步 |
+| 学生 | 每轮独立洗牌，保留短尾批，每步最多 32 条。共 9 × ceil(标记条数 / 32) 步 |
 | 选择 | 25%、50%、75%、100% 进度评价验证集。PR-AUC 最大者入选，同分选早。阈值最大化验证 MCC |
 
 主表只报告锁定检查点和阈值后的独立测试结果。PR-AUC 使用精确率与召回率曲线的梯形积分。Hit@100 为前 100 条中的正例数，边界同分按均匀抽取的期望计数。Recall@1% FPR 是测试 ROC 上误报率不超过 1% 的最高可达召回率，仅作排序诊断。固定阈值的混淆矩阵按 TN、FP、FN、TP 记录。对相同标记种子的结果先做差，再计算平均值和样本标准差。
 
-在本地完成[官方基线环境](baselines/README.md)准备后，`python -u -m scripts.run_paper_queue` 按论文顺序执行全矩阵。所有 CrossVul 主实验和消融在物理卡 0 串行执行。物理卡 1 专用于正式基线。先完成全部九组种子 42 的主实验，再并行运行其他种子的主实验与消融、缺失基线。最后汇总 Devign 诊断。队列会跳过已完成任务，学生在季度检查点续跑。每组测试后更新汇总。仅仓库维护者需要使用 `--publish` 自动提交并推送结果。
+均衡采样中，每类分别洗牌，无放回取完后再循环。每轮先完成上轮未抽完的循环，在新循环中优先打乱抽取本轮尚未访问的编号，保证两类都被完整遍历。多数类末批跨循环补齐，补齐数记为 `majority_padding`。PNU 的 U 池单独打乱并无放回循环。训练前的[采样模拟](results/sampling.csv)和[实际覆盖率](results/coverage.csv)按阶段、轮次和划分对齐。
 
-`python -m tests.test_crossvul` 检查 27 个标记预算、分层折、采样、原始分支头的折外预测、蒸馏目标及参数更新。在 CUDA 可用时还用微型随机模型和合成函数检查从训练到独立评价的完整路径。
+## 执行全矩阵
+
+在有原始数据、权重和[已完成官方基线档案](baselines/README.md)的机器上运行下列命令。队列只分派本轮需要训练的模型，PILOT、SSVD 和已完成的五轮全监督保留。双卡各运行一项任务，同一划分内共用教师或折编码器。重新启动同一命令可接续结果，续训基线从轮末恢复，PNU 和全监督从 epoch 末恢复，蒸馏从最近的进度点恢复。维护者加 `--publish` 可逐组核验、提交并推送。最终复核整个矩阵并重算动机与 Devign 诊断。
+
+```bash
+python -m tests.test_crossvul
+python -m tests.test_formal_codebert
+python -m scripts.check_sampling
+python -m scripts.analyze_formal --partial
+python -m scripts.summarize
+python -u -m scripts.run_paper_queue
+```
+
+所有折编码器、共享头和学生分别按各自总步数调度。训练成本计入训练与验证分词、编码器训练、冻结特征提取、共享头、目标生成、蒸馏及验证选模。去掉蒸馏时只计入双教师构建和验证。Direct CF-KD 复用双路 CLS 并计入完整特征提取时间，只用原始折外头生成目标。共享的上游成本在各方法单独运行的总时间中各计一次，不可直接相加估算队列墙钟时间。推理成本在预热后单独测量。

@@ -12,7 +12,6 @@ from src.io_utils import write_csv, write_json
 from src.evaluation import evaluate_valid_test
 
 ROOT = Path('results/formal')
-ARCHIVE = Path('results/baseline_reproduction/unified')
 
 
 def read_data(dataset, seed):

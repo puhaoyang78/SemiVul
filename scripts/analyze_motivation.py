@@ -42,9 +42,9 @@ def separation(cls, y):
 def inputs(dataset, seed, folder, valid):
     train = read_functions(PREPARED/dataset/f'seed{seed}/label10.jsonl')
     cfg = read_json(folder/'config.json')
-    expected = configuration(dataset, 10, len(train), seed, cfg['model'])
+    expected = configuration(dataset, 10, np.array([r.label for r in train]), seed, cfg['model'])
     if any(cfg[k] != expected[k] for k in ('dataset','seed','percent','samples','max_length','bf16',
-                                            'eval_batch_size','encoder','head')):
+                                            'eval_batch_size','EA','EB','head')):
         raise ValueError(f'Unexpected training protocol in {folder}')
     labels = {r.source_row: r.label for r in train}
     if labels != labels_for(dataset, seed, 10) or labels.keys() & {r.source_row for r in valid}:
@@ -58,7 +58,7 @@ def inputs(dataset, seed, folder, valid):
         raise ValueError(f'Fold membership mismatch in {folder}')
     for name, mask in [('EA',a), ('EB',~a)]:
         usage = read_json(folder/name/'usage.json')
-        if (usage['steps'], usage['labeled'], usage['positives']) != (cfg['encoder']['steps'], mask.sum(), y[mask].sum()):
+        if (usage['steps'], usage['labeled'], usage['positives']) != (cfg[name]['steps'], mask.sum(), y[mask].sum()):
             raise ValueError(f'Invalid encoder budget in {folder/name}')
     reference = read_csv(folder/'ensemble/valid.csv')
     if [(int(r['source_row']),int(r['label'])) for r in reference] != [(r.source_row,r.label) for r in valid]:
@@ -95,7 +95,7 @@ def head_metrics(y, v, a, scores, within):
 
 @torch.inference_mode()
 def analyze(dataset, seed, valid, tokenizer, validation, device):
-    folder = Path('results/crossvul')/dataset/f'seed{seed}/label10'
+    folder = Path('results/vulfold')/dataset/f'seed{seed}/label10'
     train, cfg, y, a, reference = inputs(dataset, seed, folder, valid)
     v = np.array([r.label for r in valid])
     _, tokens = tokenize(train, CODEBERT)
@@ -103,9 +103,10 @@ def analyze(dataset, seed, valid, tokenizer, validation, device):
     states = {key:torch.load(folder/arm/'head.pt', map_location='cpu', weights_only=True)
               for key, arm in HEADS.items()}
     rows, scores = [], {key:{} for key in HEADS}
-    for name in ('E0','EA','EB'):
+    cache = torch.load(folder/'representations.pt', map_location='cpu', weights_only=True)
+    for index, name in enumerate(('E0','EA','EB')):
         model = initialize(CODEBERT if name=='E0' else folder/name, seed, device).eval().requires_grad_(False)
-        x = encode(model, tokenizer, tokens, range(len(y)), size, device, cfg['bf16'], cls=True)
+        x = cache[index-1] if index else encode(model, tokenizer, tokens, range(len(y)), size, device, cfg['bf16'], cls=True)
         for fold, mask in [('A',a), ('B',~a)]:
             exposure = 'reference' if name=='E0' else 'seen' if name=='E'+fold else 'unseen'
             rows.append(dict(dataset=dataset, seed=seed, encoder=name, fold=fold, exposure=exposure,

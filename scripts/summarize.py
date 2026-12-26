@@ -7,7 +7,7 @@ import numpy as np
 
 from src.data import DATASETS, RATES, SEEDS, labels_for, split_ids
 from src.evaluation import CLASSIFICATION_METRICS, measures, validation_threshold
-from src.io_utils import read_csv, read_json, table
+from src.io_utils import read_csv, read_json, table, write_csv
 
 ROOT = Path('results')
 METHODS = {'crossvul': 'CrossVul', 'within': 'w/o Cross-Fitting', 'ensemble': 'w/o Distillation',
@@ -18,7 +18,7 @@ TITLES = dict(reveal='ReVeal', devign='Devign', diversevul='DiverseVul')
 
 
 def experiment(dataset, seed, rate, method, parts):
-    out = ROOT/'crossvul'/dataset/f'seed{seed}/label{rate}'
+    out = ROOT/'vulfold'/dataset/f'seed{seed}/label{rate}'
     folder = out/method
     if not (folder/'test.json').exists():
         return
@@ -31,9 +31,12 @@ def experiment(dataset, seed, rate, method, parts):
             or (cfg['dataset'], cfg['seed'], cfg['percent'], cfg['samples']) != (dataset, seed, rate, len(labels))):
         raise ValueError(f'Wrong training membership in {out}')
     if method != 'ensemble':
+        expected = [(cfg['student']['steps']*k+3)//4 for k in range(1,5)]
+        if [r['step'] for r in train['validation']]!=expected:
+            raise ValueError(f'Unexpected validation steps in {folder}')
         if (not train['reload_exact'] or len(train['validation']) != 4
                 or selection != max(train['validation'], key=lambda r: r['pr_auc'])
-                or train['draws'] != len(labels)*9 or train['steps'] != (9*len(labels)+31)//32):
+                or train['draws'] != len(labels)*9 or train['steps'] != 9*((len(labels)+31)//32)):
             raise ValueError(f'Invalid training or selection record in {folder}')
     if method in ('direct','unfrozen'):
         direct = method=='direct'
@@ -58,8 +61,16 @@ def experiment(dataset, seed, rate, method, parts):
         for k, value in measures(truth, prob, selection['threshold']).items():
             if abs(record[k]-value) > 1e-12:
                 raise ValueError(f'Invalid {split} {k} in {folder}')
+    components = ('preparation_seconds','encoder_seconds','features_seconds','head_seconds','target_seconds','seconds')
+    if not np.isclose(train['total_seconds'],sum(train.get(k,0) for k in components)):
+        raise ValueError(f'Incorrect training time in {folder}')
     return dict(dataset=dataset, seed=seed, percent=rate, method=METHODS[method], status='complete',
                 **report, training_seconds=train['total_seconds'], time_source='stage_timer', peak_mib=train['peak_mib'],
+                **{k:train.get(k,0) for k in components[:-1]},
+                distillation_seconds=train['seconds'] if method!='ensemble' else 0,
+                ensemble_validation_seconds=train['seconds'] if method=='ensemble' else 0,
+                updates=sum(cfg[k]['steps'] for k in ('EA','EB'))+train['steps']+
+                        (0 if method=='direct' else cfg['head']['steps']),
                 selected_step=selection.get('step'), valid_pr_auc=selection['pr_auc'],
                 selection_policy='fixed_ensemble' if method=='ensemble' else 'max_valid_pr_auc_earliest')
 
@@ -79,6 +90,10 @@ def baselines():
             method = 'SSVD teacher only'
         meta = read_json(Path(run['predictions'].replace('_predictions.csv', '.json')))
         (tn, fp), (fn, tp) = meta['test']['confusion_matrix']
+        if method not in ('PILOT','SSVD','SSVD teacher only'):
+            if (not run.get('selection_policy') or
+                    (method!='Full Supervised' and '/epochs/' not in run['config'])):
+                raise ValueError('Rebuild the formal index with scripts.analyze_formal --partial')
         if run.get('selection_policy'):
             cost = read_json(Path(run['config']).parent/'usage.json')['inference']
             if cost['n']!=int(row['n']):
@@ -97,7 +112,9 @@ def baselines():
                    time_source=run['time_source'], peak_mib=run['peak_mib'], valid_pr_auc=meta['valid']['pr_auc'],
                    selection_policy=run.get('selection_policy') or 'official',
                    selected_step=run.get('selected_step'),selected_round=run.get('selected_round'),
-                   selected_epoch=run.get('selected_epoch'),replay_seconds=run.get('replay_seconds'),
+                   selected_epoch=run.get('selected_epoch'),updates=run['updates'],
+                   **{k:run.get(k) for k in ('preparation_seconds','teacher_seconds','continuation_seconds',
+                                             'pseudo_seconds','feature_seconds','graph_seconds','propagation_seconds')},
                    validation_seconds=run.get('validation_seconds'),**timing)
 
 
@@ -171,10 +188,10 @@ def render(summary, tests, pairs):
             f'三项额外消融完成 {sum(r["method"].startswith("w/o") for r in tests)}/27。'
             f'Direct CF-KD 完成 {sum(r["method"]=="Direct CF-KD" for r in tests)}/9。', '',
             'VulFold 在本仓库沿用 CrossVul 名称。Supervised、Standard SSL 和 LP 在初始教师及三轮末选模，'
-            'PNU 和 VulFold 在四个训练进度点选模。100% Supervised 从五轮中选择。均取验证 PR-AUC 最高者，并列取最早。'
-            'PILOT、SSVD 保持官方规则。旧末轮结果只用于选模变化分析。', '',
+            'PNU 按四个均衡采样轮末选模，VulFold 按学生训练的25%、50%、75%、100% 进度点选模。100% Supervised 从五轮中选择。均取验证 PR-AUC 最高者，并列取最早。'
+            'PILOT、SSVD 保持官方规则。本表不读取旧步数协议的成绩或时间。', '',
             '[逐种子、混淆矩阵与成本](per_seed.csv) · [均值与样本标准差](aggregate.csv) · '
-            '[正式基线状态](formal/README.md)', '',
+            '[正式基线状态](formal/README.md) · [耗时与显存](costs.csv) · [实际均衡采样](coverage.csv)', '',
             '[同种子增量](paired.csv) · [配对汇总](deltas.csv)' if pairs else '第一个主模型完成后开始配对。', '',
             'PR-AUC 为梯形积分。每项仅汇总有成绩的种子，单次结果不计算标准差。SSVD 仅教师另列。'
             '表中 — 表示未完成或无有效模型，详细原因见基线状态。', '',
@@ -203,32 +220,11 @@ def render(summary, tests, pairs):
     for row in pairs:
         text.append(f"| {TITLES[row['dataset']]} | {row['percent']}% | {row['control']} | {row['seeds']} | "
                     f"{cell(row,'pr_auc')} | {cell(row,'mcc')} | {row['pr_auc_wins']}/{row['n_seeds']} |")
-    if (ROOT/'formal/selection_changes.csv').exists():
-        text.extend(['','[更新前的记录](formal/previous.csv) · [新减旧逐种子变化](formal/selection_changes.csv) · '
-                     '[变化均值与样本标准差](formal/selection_summary.csv)'])
     if (ROOT/'full_paired.csv').exists():
         text.extend(['','[各预算主方法减 100% 全监督](full_paired.csv) · [跨预算参考差值汇总](full_deltas.csv)'])
     if progress == len(DATASETS)*len(RATES):
         text.extend(['', *first_round(tests)])
     (ROOT/'README.md').write_text('\n'.join(text)+'\n')
-
-
-def selection_changes(rows):
-    prior = {(r['dataset'],int(r['percent']),int(r['seed']),r['method']):r
-             for r in read_csv(ROOT/'formal/previous.csv')}
-    changes = []
-    for r in rows:
-        key = r['dataset'],r['percent'],r['seed'],r['method']
-        if key not in prior:
-            continue
-        old = prior[key]
-        changes.append(dict(dataset=key[0],percent=key[1],seed=key[2],control=key[3],
-                            previous=old['previous'],previous_step=old['step'],selected_step=r['selected_step'],
-                            previous_pr_auc=old['pr_auc'],current_pr_auc=r['pr_auc'],
-                            **{k:r[k]-float(old[k]) for k in KEYS}))
-    if changes:
-        table(ROOT/'formal/selection_changes.csv',changes)
-        table(ROOT/'formal/selection_summary.csv',aggregate(changes,'control'))
 
 
 def full_comparisons(rows, main):
@@ -240,9 +236,58 @@ def full_comparisons(rows, main):
         if ref:
             pairs.append(dict(dataset=dataset,percent=rate,seed=seed,control='Full Supervised (100%)',
                               **{k:row[k]-ref[k] for k in KEYS}))
-    if pairs:
-        table(ROOT/'full_paired.csv',pairs)
-        table(ROOT/'full_deltas.csv',aggregate(pairs,'control'))
+    write_pairs('full_',pairs)
+
+
+def write_pairs(prefix,pairs):
+    for name,values in [('paired',pairs),('deltas',aggregate(pairs,'control'))]:
+        path = ROOT/f'{prefix}{name}.csv'
+        if values:
+            table(path,values)
+        else:
+            header = ('dataset','percent','seed','control',*KEYS) if name=='paired' else (
+                'dataset','percent','n_seeds','seeds','control',*(k+suffix for k in KEYS for suffix in ('','_sd','_wins')))
+            write_csv(path,header,[])
+
+
+def check_coverage():
+    actual = []
+    for row in read_csv(ROOT/'sampling.csv'):
+        d,s,p,role = (row[k] for k in ('dataset','seed','percent','stage'))
+        if role=='PNU':
+            path = ROOT/'formal'/d/f'seed{s}/label{p}/epochs/pnu/usage.json'
+            key = 'sampling'
+        else:
+            out = ROOT/'vulfold'/d/f'seed{s}/label{p}'
+            path = out/'crossvul/training.json' if role=='head' else out/role/'usage.json'
+            key = 'head_epochs' if role=='head' else 'epochs'
+        if not path.is_file():
+            continue
+        observed = read_json(path)[key][int(row['epoch'])-1]
+        if any(str(v)!=row[k] for k,v in observed.items()) or observed['coverage']!=1:
+            raise ValueError(f'Observed sampling differs from preflight in {path}')
+        actual.append(row)
+    if actual:
+        table(ROOT/'coverage.csv',actual)
+    else:
+        write_csv(ROOT/'coverage.csv',row.keys(),[])
+    print(len(actual),'balanced epochs matched the preflight')
+
+
+def costs(rows):
+    groups = defaultdict(list)
+    for r in rows:
+        groups[r['dataset'],r['percent'],r['method']].append(r)
+    output = []
+    for (d,p,m),runs in groups.items():
+        row = dict(dataset=d,percent=p,method=m,seeds=','.join(str(r['seed']) for r in runs))
+        for name in ('updates','training_seconds','inference_seconds','ms_per_function','peak_mib','peak_inference_mib'):
+            values = [float(r[name]) for r in runs if r.get(name) not in (None,'')]
+            row[name+'_n'] = len(values)
+            row[name] = mean(values) if values else None
+            row[name+'_sd'] = stdev(values) if len(values)>1 else None
+        output.append(row)
+    table(ROOT/'costs.csv',output)
 
 
 def main():
@@ -262,15 +307,14 @@ def main():
         if key in full and row['method'] not in ('CrossVul','SSVD teacher only'):
             pairs.append(dict(dataset=key[0], percent=key[1], seed=key[2], control=row['method'],
                               **{k: full[key][k]-row[k] for k in KEYS}))
-    selection_changes(rows)
+    check_coverage()
+    costs(rows)
     full_comparisons(rows,full)
     summary = aggregate(rows,'method')
     contrasts = aggregate(pairs,'control')
     table(ROOT/'per_seed.csv',rows)
     table(ROOT/'aggregate.csv',summary)
-    if pairs:
-        table(ROOT/'paired.csv',pairs)
-        table(ROOT/'deltas.csv',contrasts)
+    write_pairs('',pairs)
     render(summary, rows, contrasts)
     print(len(full), 'primary experiments,', len(pairs), 'matched comparisons')
 

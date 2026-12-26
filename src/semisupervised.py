@@ -1,5 +1,4 @@
-"""Fixed-budget PN + nnNU and sparse label propagation for the CodeBERT controls."""
-from math import ceil
+"""Epoch-based PN + nnNU and sparse label propagation for the CodeBERT controls."""
 
 import numpy as np
 import torch
@@ -7,23 +6,6 @@ from scipy import sparse
 from scipy.sparse.linalg import cg
 from scipy.special import xlogy
 from torch.nn import functional as F
-
-
-def sample_schedule(ids, batch, steps, seed):
-    rng = np.random.default_rng(seed)
-    draws = batch * steps
-    order = np.concatenate([rng.permutation(ids) for _ in range(ceil(draws / len(ids)))])
-    return order[:draws].reshape(steps, batch)
-
-
-def pnu_batches(labels, pool, steps, seed):
-    positive = sorted(i for i, y in labels.items() if y == 1)
-    negative = sorted(i for i, y in labels.items() if y == 0)
-    if not positive or not negative or not len(pool) or labels.keys() & set(pool):
-        raise ValueError('Expected disjoint nonempty P, N and U')
-    return np.concatenate((sample_schedule(positive, 8, steps, seed),
-                           sample_schedule(negative, 8, steps, seed+1),
-                           sample_schedule(sorted(pool), 16, steps, seed+2)), axis=1)
 
 
 def pnu_risk(margin, prior):

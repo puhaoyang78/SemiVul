@@ -7,12 +7,11 @@ from statistics import mean, stdev
 
 import numpy as np
 
-from scripts.formal_data import ARCHIVE, CODEBERT, DATASETS, RATES, ROOT, SEEDS, read_data
+from scripts.formal_data import CODEBERT, DATASETS, RATES, ROOT, SEEDS, read_data
 from src.io_utils import read_csv, write_csv
 from src.evaluation import CLASSIFICATION_METRICS, budgeted_ranking, evaluate
 from src.evaluation import measures, validation_threshold
-from scripts.run_formal_codebert import POLICY, REPLAY, candidate_steps, configuration, output, replay_paths
-from scripts.run_baseline_benchmarks import confidence_selection
+from scripts.run_formal_codebert import POLICY, SHARED, candidate_steps, configuration, output, confidence_selection
 
 NAMES = {'full':'Full Supervised', 'supervised':'Supervised', 'standard':'Standard SSL', 'pnu':'PNU', 'lp':'LP', 'pilot':'PILOT', 'ssvd':'SSVD'}
 TITLES = {'devign':'Devign','reveal':'ReVeal','diversevul':'DiverseVul'}
@@ -46,73 +45,6 @@ def evaluate_saved(path, predictions, reference, split_sets):
         if any(not np.isclose(verified[key], report[split][key]) for key in CLASSIFICATION_METRICS):
             raise ValueError(f'Cannot recompute the saved {split} metrics in {path}')
     return report
-
-
-def archived(dataset, rate, rows, parts, labels, seed):
-    root = ARCHIVE/dataset/f'seed{seed}'/f'label{rate}'
-    if not all((root/f'{arm}.json').exists() for arm in ('supervised','standard')):
-        for arm in ('supervised','standard'):
-            yield arm, root, None, dict(status='pending')
-        return
-    check({int(a['source_row']): int(a['label']) for a in read_csv(root/'labeled.csv')}
-          == {rows[i].source_row:y for i,y in labels.items()}, root)
-    cfg = read(root/'config.json')
-    batch = 32 if dataset=='diversevul' else 16
-    steps = max(2443 if dataset=='diversevul' else 359, ceil(len(labels)/batch))
-    settings = dict(model=str(CODEBERT), dataset=dataset, seed=seed, binary_bce=True, max_length=512,
-                    learning_rate=2e-5, weight_decay=.01, batch_size=batch)
-    for k,v in dict(settings, percent=rate, teacher_steps=steps, rounds=3, steps=256, confidence=.70,
-                    panel_size=2048, visible_pn={'0':len(labels)-sum(labels.values()),'1':sum(labels.values())}).items():
-        check(cfg[k]==v, root)
-    teacher = root/'teacher'
-    if rate==10 and cfg.get('archived_teacher'):
-        teacher = Path(cfg['archived_teacher'])
-        source = read(teacher.parent/'config.json')
-        begin = teacher.parent/'labeled.csv'
-        if dataset=='diversevul':
-            check(source['split_file']=='results/event_runs/diversevul/splits.csv' and source['checkpoint']==str(teacher), teacher)
-            check(all(source[k]==v for k,v in read(teacher.parent/'training_config.json').items()),teacher)
-            settings.pop('dataset')
-        check(all(source[k]==v for k,v in settings.items()) and source.get('teacher_steps',source['steps'])==steps
-              and source.get('supcon_weight',0)==0, teacher)
-        check({int(r['source_row']):int(r['label']) for r in read_csv(begin)}
-              == {rows[i].source_row:y for i,y in labels.items()}, teacher)
-    check((teacher/'model.safetensors').is_file(),teacher)
-    # Preserve previously published costs. Replaying validation must never redate training.
-    prior_runs = {r['method']:r for r in read_csv(ROOT/'previous.csv') if
-               (r['dataset'],r['seed'],r['percent'])==(dataset,str(seed),str(rate))}
-    pool = sorted(set(parts['train'])-labels.keys())
-    counts = [0,0]
-    distinct = set()
-    for r in (1,2,3):
-        path = root/f'standard_round{r:02d}.csv'
-        records = read_csv(path)
-        panel = sorted(np.random.default_rng(seed+r).choice(pool,2048,replace=False))
-        check([int(a['source_row']) for a in records]==[rows[i].source_row for i in panel],path)
-        prob = np.array([float(a['probability']) for a in records])
-        pred, _, chosen = confidence_selection(prob,.70,512)
-        check(np.array_equal(pred,[int(a['prediction']) for a in records]),path)
-        check(np.array_equal(np.bincount(chosen,minlength=len(records)),[int(a['times_selected']) for a in records]), path)
-        distinct.update(panel[i] for i in chosen)
-        for c in (0,1):
-            counts[c] += int((pred[chosen]==c).sum())
-        check((root/f'standard_round{r:02d}'/'model.safetensors').is_file(),root)
-        check((root/('supervised' if r==3 else f'supervised_round{r:02d}')/'model.safetensors').is_file(),root)
-    for arm,last in [('supervised','supervised'), ('standard','standard_round03')]:
-        checkpoint = root/last/'model.safetensors'
-        if arm=='standard':
-            check(read(root/'standard_checkpoint.json')['path']==str(checkpoint.parent),checkpoint)
-        old = prior_runs[NAMES[arm]]
-        check(old['checkpoint']==str(checkpoint) and old['teacher']==str(teacher)
-              and int(old['step'])==steps+768 and float(old['seconds'])>0,root)
-        yield arm,root,arm,dict(status='complete',peak_mib=float(old['peak_mib']) if old['peak_mib'] else None,
-                              updates=steps+768,rounds=3,epochs=None,teacher_updates=steps,
-                              pseudo_positive=counts[1] if arm=='standard' else 0,
-                              pseudo_negative=counts[0] if arm=='standard' else 0,
-                              pseudo_unique=len(distinct) if arm=='standard' else 0,
-                              seconds=float(old['seconds']),time_source=old['time_source'],
-                              continuation_seconds=float(old['continuation_seconds']),
-                              teacher_seconds=float(old['teacher_seconds']),checkpoint=str(checkpoint),teacher=str(teacher))
 
 
 def official(dataset, rate, rows, labels, train, seed):
@@ -189,16 +121,16 @@ def official(dataset, rate, rows, labels, train, seed):
             checkpoint=stats['checkpoint'],**details)
 
 
-def selected_run(dataset, rate, rows, parts, labels, seed, arm, source):
+def selected_run(dataset, rate, rows, parts, labels, seed, arm):
     folder = output(dataset,seed,rate,arm)
     if not (folder/'usage.json').exists():
         return arm, folder, None, dict(status='pending')
     cfg = read(folder/'config.json')
-    expected = configuration(dataset,seed,rate,arm,len(parts['train']),labels,source)
+    expected = configuration(dataset,seed,rate,arm,len(parts['train']),labels)
     check(cfg==expected,folder)
     usage = read(folder/'usage.json')
     history = read(folder/'validation.json')
-    steps = candidate_steps(cfg)
+    steps = candidate_steps(cfg,usage.get('rounds',()))
     check([v['step'] for v in history]==steps and usage['updates']==steps[-1],folder)
     selected = max(history,key=lambda v:v['pr_auc'])
     ckpt = Path(selected['checkpoint'])/'model.safetensors'
@@ -209,10 +141,9 @@ def selected_run(dataset, rate, rows, parts, labels, seed, arm, source):
     truth = [y for _,y in ids]
     for i,v in enumerate(history):
         path = Path(v['checkpoint'])
-        if arm in REPLAY:
-            check(path==replay_paths(cfg)[i],folder)
-        elif arm=='lp' and i==0:
-            check(path==Path(cfg['teacher']),folder)
+        if arm in SHARED and i==0:
+            check(path==folder.parent/'teacher'/f"step{v['step']}" and
+                  v==read(folder.parent/'teacher/round0.json'),folder)
         else:
             check(path==folder/f"step{v['step']}",folder)
         check((path/'model.safetensors').is_file(),path)
@@ -226,37 +157,62 @@ def selected_run(dataset, rate, rows, parts, labels, seed, arm, source):
           and saved['threshold']==selected['threshold'],folder)
     cost = usage['inference']
     check(cost['n']==len(parts['test']) and cost['inference_seconds']>0 and cost['peak_inference_mib']>0
-          and usage['seconds']>0 and (arm in REPLAY or usage['peak_mib']>0),folder)
+          and usage['seconds']>0 and usage['peak_mib']>0,folder)
     stats = dict(status='complete', peak_mib=usage['peak_mib'], updates=usage['updates'],
                  seconds=usage['seconds'],time_source=usage['time_source'],checkpoint=str(ckpt),
                  selection_policy=POLICY,candidates=len(history),selected_step=selected['step'],
                  selected_epoch=selected.get('epoch'),selected_round=selected.get('round'),
-                 validation_seconds=usage['validation_seconds'], replay_seconds=usage.get('replay_seconds'))
-    if arm in REPLAY:
-        check(all(usage[k]==source[k] for k in ('seconds','time_source','peak_mib','teacher_seconds','continuation_seconds'))
-              and usage['replay_seconds']>=usage['validation_seconds']>0,folder)
+                 validation_seconds=usage['validation_seconds'], preparation_seconds=usage.get('preparation_seconds'))
     if arm=='full':
         check([v['epoch'] for v in history]==[1,2,3,4,5] and history[-1]['lr']==0
               and usage['draws']==5*len(labels),folder)
         stats.update(epochs=5)
     elif arm=='pnu':
+        stats.update(epochs=4)
+        sampling = usage['sampling']
+        check([v['epoch'] for v in history]==[1,2,3,4] and history[-1]['lr']==0 and len(sampling)==4
+              and all(e['epoch']==i and e['updates']==cfg['epoch_steps'] and e['covered']==len(labels)
+              and e['coverage']==1 and e['positive']==cfg['positive'] for i,e in enumerate(sampling,1)),folder)
         risks = read_csv(folder/'risks.csv')
         check(len(risks)==steps[-1] and all(int(r['update'])==i and
               abs(float(r['loss'])-.5*(float(r['pn'])+float(r['nnnu'])))<1e-6 for i,r in enumerate(risks,1)),folder)
         check(usage['sample_draws']==dict(positive=steps[-1]*8,negative=steps[-1]*8,unlabeled=steps[-1]*16),folder)
     else:
         check([v['round'] for v in history]==[0,1,2,3],folder)
-        stats.update(rounds=3,teacher=cfg['teacher'],teacher_updates=cfg['teacher_updates'],
+        rounds = usage['rounds']
+        check(rounds==history[1:] and all(v['updates']==step-prev and v['epochs']==3
+              and v['labeled_draws']==3*len(labels) and v['warmup_steps']==round(.1*v['updates'])
+              for v,step,prev in zip(history,steps,[0]+steps[:-1],strict=True)),folder)
+        check(usage['teacher_seconds']==history[0]['seconds'] and
+              np.isclose(usage['seconds'],usage['preparation_seconds']+sum(v['seconds'] for v in history)),folder)
+        stats.update(rounds=3,epochs=12,teacher=history[0]['checkpoint'],teacher_updates=cfg['teacher_updates'],
                      teacher_seconds=usage['teacher_seconds'],continuation_seconds=usage['continuation_seconds'])
         if arm=='lp':
-            rounds = usage['rounds']
-            check(len(rounds)==3 and all(r['round']==i and r['updates']==256 and r['labeled']==len(labels)
+            check(all(r['total_draws']==6*len(labels) and r['labeled']==len(labels)
                   and r['nodes']==len(parts['train'])==r['labeled']+r['pseudo_positive']+r['pseudo_negative']+r['unreachable']
-                  and np.isclose(np.mean(r['class_weights']),1.) for i,r in enumerate(rounds,1)),folder)
+                  and np.isclose(np.mean(r['class_weights']),1.) for r in rounds),folder)
+            for k in ('feature_seconds','graph_seconds','propagation_seconds'):
+                stats[k] = sum(r[k] for r in rounds)
+        if arm=='standard':
+            pool = sorted(set(parts['train'])-labels.keys())
+            used = set()
+            for i,v in enumerate(rounds,1):
+                scores = np.load(folder/f'pool{i}.npy')
+                check(len(scores)==len(pool)==v['pool_size'] and np.all((scores>=0)&(scores<=1)),folder)
+                chosen = confidence_selection(scores,cfg)
+                saved = read_csv(folder/f'selected{i}.csv')
+                check([(int(x['source_row']),float(x['probability']),int(x['label'])) for x in saved]==
+                      [(rows[pool[j]].source_row,scores[j],int(scores[j]>=.5)) for j in chosen],folder)
+                check(len(saved)==v['pseudo_positive']+v['pseudo_negative'] and
+                      sum(int(x['label']) for x in saved)==v['pseudo_positive'] and
+                      v['total_draws']==3*(len(labels)+len(saved)),folder)
+                used.update(x['source_row'] for x in saved)
+            stats.update(pseudo_unique=len(used),pseudo_seconds=sum(r['pseudo_seconds'] for r in rounds))
+        if arm=='supervised':
+            check(all(r['total_draws']==3*len(labels) for r in rounds),folder)
+        else:
             stats.update(pseudo_positive=sum(r['pseudo_positive'] for r in rounds),
                          pseudo_negative=sum(r['pseudo_negative'] for r in rounds))
-        else:
-            stats.update({k:source[k] for k in ('pseudo_positive','pseudo_negative','pseudo_unique')})
     return arm,folder,'final',stats
 
 
@@ -278,14 +234,12 @@ def collect(dataset, seed, only=None):
             continue
         sources = []
         if rate==100:
-            sources.append(selected_run(dataset,rate,rows,parts,labels,seed,'full',None))
+            sources.append(selected_run(dataset,rate,rows,parts,labels,seed,'full'))
         else:
-            original = {arm:stats for arm,_,_,stats in archived(dataset,rate,rows,parts,labels,seed)}
-            for arm in (*REPLAY,'pnu','lp'):
+            for arm in (*SHARED,'pnu'):
                 if only and arm!=only[1]:
                     continue
-                source = original.get('standard' if arm=='lp' else arm)
-                sources.append(selected_run(dataset,rate,rows,parts,labels,seed,arm,source))
+                sources.append(selected_run(dataset,rate,rows,parts,labels,seed,arm))
             if not only or only[1] in ('pilot','ssvd'):
                 sources.extend(official(dataset,rate,rows,labels,parts['train'],seed))
         for arm,folder,name,stats in sources:

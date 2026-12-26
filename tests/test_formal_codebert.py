@@ -8,11 +8,12 @@ import torch
 from torch.nn import functional as F
 from transformers import AutoTokenizer, RobertaConfig, RobertaForSequenceClassification
 
-from scripts.run_formal_codebert import candidate_steps, full_epoch, optimize, train, validate
+from scripts.run_formal_codebert import SHARED, candidate_steps, configuration, confidence_selection, full_epoch, optimize, train, validate
 from src.data import CODEBERT
 from src.io_utils import read_json
 from src.model import initialize, schedule
-from src.semisupervised import knn_graph, pnu_batches, pnu_risk, propagate
+from src.semisupervised import knn_graph, pnu_risk, propagate
+from src.sampling import pnu_batches
 
 
 def numerical(device):
@@ -66,33 +67,43 @@ def smoke(folder, device):
     tokens = (tokenizer,{i:[0,10+i,5,2] for i in ids+valid})
     truth = [i%2 for i in valid]
     labels = {i:i%2 for i in ids[:18]}
-    cfg = dict(seed=42,model=str(model_dir),batch_size=16,eval_batch_size=16,bf16=device.type=='cuda',
-               learning_rate=2e-5,weight_decay=.01,warmup_steps=1,prior=.5)
     assert sorted(sum(full_epoch(ids,tokens[1],16,np.random.default_rng(9)),[]))==ids
-    for arm in ('pnu','lp','full'):
+    np.testing.assert_array_equal(confidence_selection(np.array([.5,.7,.2,.99,.99]),
+                                  dict(confidence=.70,cap=4)),[3,4,2,1])
+    teacher = None
+    for arm in ('pnu','supervised','standard','lp','full'):
         out = folder/arm
         out.mkdir()
-        setting = dict(cfg,arm=arm,steps={'full':25,'pnu':7,'lp':2}[arm],teacher=str(model_dir),
-                       epoch_steps=5,epochs=5,rounds=3,teacher_updates=3,k=50,gamma=3,
-                       alpha=.99,cg_iterations=20,labeled_per_batch=8)
-        if arm!='lp':
-            del setting['teacher']
         train_labels = labels if arm!='full' else {i:i%2 for i in ids}
+        setting = configuration('reveal',42,100 if arm=='full' else 10,arm,len(ids),train_labels)
+        setting.update(model=str(model_dir),bf16=device.type=='cuda')
         usage, scores = train(setting,out,train_labels,ids,tokens,valid,truth,device)
         history = read_json(out/'validation.json')
         assert len(scores)==(5 if arm=='full' else 4)
-        assert [r['step'] for r in history]==candidate_steps(setting)
+        assert [r['step'] for r in history]==candidate_steps(setting,usage.get("rounds",()))
         assert usage['selected']==max(history,key=lambda r:r['pr_auc'])
         chosen = initialize(usage['selected']['checkpoint'],42,device)
         selected_p, _ = validate(chosen,tokens,valid,truth,setting,device)
         np.testing.assert_array_equal(selected_p,scores[history.index(usage['selected'])])
         if arm=='full':
             assert history[-1]['lr']==0 and all(r['lr']>0 for r in history[:-1])
+        if arm in SHARED:
+            if teacher is None:
+                teacher = history[0]
+            assert teacher==history[0] and history[0]['updates']==6
+            assert all(r['labeled_draws']==54 and r['epochs']==3 for r in history)
+            if arm=='lp':
+                assert all(r['total_draws']==108 and r['updates']==9 for r in history[1:])
+            if arm=='standard':
+                assert all(r['pool_size']==49 for r in history[1:])
+            loaded, replay = train(setting,out,train_labels,ids,tokens,valid,truth,device)
+            assert loaded==usage
+            np.testing.assert_array_equal(replay,scores)
         if arm=='lp':
             assert len(usage['rounds'])==3 and all(r['nodes']==len(ids) for r in usage['rounds'])
         if arm=='pnu':
             plain = initialize(model_dir,42,device)
-            batches = pnu_batches(labels,set(ids)-labels.keys(),setting['steps'],42)
+            batches = np.concatenate(pnu_batches(labels,set(ids)-labels.keys(),42)[0])
             optimize(plain,tokens,batches,device,setting,schedule(plain,setting))
             last = initialize(history[-1]['checkpoint'],42,device)
             for k,v in plain.state_dict().items():
@@ -102,7 +113,7 @@ def smoke(folder, device):
             validate(plain,tokens,valid,truth,setting,device)
             assert plain.training and torch.equal(state[0],torch.random.get_rng_state()) and state[1]==random.getstate()
             np.testing.assert_array_equal(state[2][1],np.random.get_state()[1])
-    print('Synthetic PNU, LP, five epochs and identical final PNU weights with or without validation passed')
+    print('Synthetic PNU, shared teacher, supervised, SSL, LP, five epochs, stage reuse and identical final PNU weights with or without validation passed')
 
 
 if __name__=='__main__':

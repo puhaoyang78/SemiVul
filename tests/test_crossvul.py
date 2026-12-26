@@ -30,14 +30,14 @@ def check_splits():
                 for mask in (y == 0, y == 1, np.ones_like(a)):
                     assert abs(int(a[mask].sum())-int((~a[mask]).sum())) <= 1
                 order = student_batches(len(y), seed)
-                assert len(order) == (9*len(y)+31)//32
+                assert len(order) == 9*((len(y)+31)//32)
                 for epoch in np.concatenate(order).reshape(9, -1):
                     np.testing.assert_array_equal(np.sort(epoch), np.arange(len(y)))
     print('27 fixed budgets, nested labels, stratified folds and nine complete passes verified')
 
 
 def check_targets(model):
-    cfg = configuration('reveal', 10, 8, 42, model)
+    cfg = configuration('reveal', 10, np.array([0,1]*4), 42, model)
     cfg['bf16'] = False
     device = torch.device('cpu')
     teacher = initialize(model, 42, device).eval().requires_grad_(False)
@@ -85,7 +85,8 @@ def check_targets(model):
             teacher.classifier.out_proj.bias[1] = bias
         teacher.save_pretrained(model/branch)
         expected[mask] = encode(teacher, tokenizer, tokens, np.flatnonzero(mask), 128, device, False)
-    actual = direct_targets(model, cfg, tokenizer, tokens, a, device)
+    cls = encode(teacher, tokenizer, tokens, range(len(ids)), 128, device, False, cls=True)
+    actual = direct_targets(model, cfg, (cls,cls), a, device)
     torch.testing.assert_close(actual, expected, atol=0, rtol=0)
     assert actual[a].max() < actual[~a].min()
     print('Original opposite heads, KL-only training and both trainable dropout-free heads verified')
@@ -105,7 +106,7 @@ def smoke(root, model):
         fit(out, 'reveal', 10, 42, model, train, valid, method, device)
         result = read_json(out/method/'training.json')
         if method != 'ensemble':
-            assert result['draws'] == 144 and result['steps'] == 5
+            assert result['draws'] == 144 and result['steps'] == 9
             assert result['selected'] == max(result['validation'], key=lambda r: r['pr_auc'])
     test = root/'test.jsonl'
     make(test, 24, 8)

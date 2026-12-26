@@ -8,21 +8,25 @@ from torch.nn import functional as F
 
 from src.model import initialize, pad, schedule, update
 
-# Fixed supervised budgets for each encoder and for the shared head at all label rates.
-SUPERVISED_STEPS = {'reveal': 359, 'devign': 359, 'diversevul': 2443}
+from src.sampling import balanced
+
 STUDENT_BATCH = 32
 EPOCHS = 9
 
 
-def configuration(dataset, rate, n, seed, path):
+def configuration(dataset, rate, y, seed, path):
     common = dict(learning_rate=2e-5, weight_decay=.01, gradient_clip=1., optimizer='AdamW',
                   scheduler='linear', warmup_fraction=.1)
-    steps = SUPERVISED_STEPS[dataset]
-    supervised = dict(common, steps=steps, warmup_steps=round(.1*steps), weighting='empirical class prior')
-    student_steps = ceil(EPOCHS*n/STUDENT_BATCH)
-    return dict(dataset=dataset, percent=rate, seed=seed, model=str(path), samples=n, max_length=512,
-                bf16=True, eval_batch_size=128, encoder=dict(supervised, per_class=8),
-                head=dict(supervised, per_class=16),
+    def supervised(labels, per_class):
+        epoch_steps = ceil(int(np.bincount(labels).max())/per_class)
+        steps = 3*epoch_steps
+        return dict(common, per_class=per_class, epochs=3, epoch_steps=epoch_steps, steps=steps,
+                    warmup_steps=round(.1*steps), weighting='empirical class prior')
+    a = folds(y,seed)
+    student_steps = EPOCHS*ceil(len(y)/STUDENT_BATCH)
+    return dict(dataset=dataset, percent=rate, seed=seed, model=str(path), samples=len(y), max_length=512,
+                bf16=True, eval_batch_size=128, EA=supervised(y[a],8), EB=supervised(y[~a],8),
+                head=supervised(y,16),
                 student=dict(common, steps=student_steps, warmup_steps=round(.1*student_steps),
                              epochs=EPOCHS, batch_size=STUDENT_BATCH, temperature=1., kl=1., mse=1.,
                              selection='validation PR-AUC, earliest tie', threshold='validation MCC'))
@@ -41,21 +45,20 @@ def folds(y, seed):
     return a
 
 
-def batches(ids, size, steps, seed):
-    rng = np.random.default_rng(seed)
-    draws = steps*size
-    order = np.concatenate([rng.permutation(ids) for _ in range(ceil(draws/len(ids)))])
-    return order[:draws].reshape(steps, size)
+def supervised_plan(config, name, y, ids):
+    cfg = config[name]
+    order, records = balanced(ids[y[ids]==1], ids[y[ids]==0], cfg['per_class'], cfg['epochs'], config['seed'])
+    if order.shape[:2] != (cfg['epochs'],cfg['epoch_steps']):
+        raise ValueError('Invalid balanced budget')
+    return np.concatenate(order), records
 
 
-def fit_supervised(config, y, ids, tokenizer, tokens, device, *, features=None):
+def fit_supervised(config, name, y, ids, tokenizer, tokens, device, *, features=None):
     seed = config['seed']
-    cfg = config['encoder' if features is None else 'head']
+    cfg = config[name]
     per_class = cfg['per_class']
-    positives, negatives = (ids[y[ids] == label] for label in (1, 0))
-    prior = len(positives)/len(ids)
-    order = np.concatenate([batches(positives, per_class, cfg['steps'], seed),
-                            batches(negatives, per_class, cfg['steps'], seed+1)], axis=1)
+    prior = float(y[ids].mean())
+    order, records = supervised_plan(config, name, y, ids)
     net = initialize(config['model'], seed, device)
     if features is not None:
         net = net.classifier
@@ -72,7 +75,7 @@ def fit_supervised(config, y, ids, tokenizer, tokens, device, *, features=None):
         update(net, loss, optimizer, scheduler)
         if step % 200 == 0 or step == cfg['steps']:
             print('supervised', step, '/', cfg['steps'], float(loss.detach()), flush=True)
-    return net.eval().requires_grad_(False)
+    return net.eval().requires_grad_(False), records
 
 
 def head_inputs(left, right, in_a, *, within=False):
@@ -124,5 +127,5 @@ def distillation_step(net, batch, probability, representation, bf16):
 
 def student_batches(n, seed):
     rng = np.random.default_rng(seed+2)
-    indices = np.concatenate([rng.permutation(n) for _ in range(EPOCHS)])
-    return [indices[j:j+STUDENT_BATCH] for j in range(0, len(indices), STUDENT_BATCH)]
+    return [order[j:j+STUDENT_BATCH] for _ in range(EPOCHS) for order in (rng.permutation(n),)
+            for j in range(0, n, STUDENT_BATCH)]

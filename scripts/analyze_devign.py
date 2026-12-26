@@ -15,7 +15,7 @@ def probabilities(row, paths, rows, parts):
     method = row['method']
     if method in METHODS.values():
         key = next(k for k, v in METHODS.items() if v == method)
-        folder = ROOT/f"crossvul/devign/seed{row['seed']}/label{row['percent']}"/key
+        folder = ROOT/f"vulfold/devign/seed{row['seed']}/label{row['percent']}"/key
         records = {s: read_csv(folder/f'{s}.csv') for s in ('valid','test')}
     else:
         source = 'SSVD' if method == 'SSVD teacher only' else method

@@ -18,12 +18,14 @@ python -m pip install --target "$PILOT_RUNTIME" --no-deps transformers==4.30.2 t
 
 ## 训练
 
-在原 Standard SSL 和 Supervised 训练目录完整的环境中，先执行下列命令。初次扫描把缺少新选模记录的组标为待完成。队列只在空闲 GPU 上分派任务，独占任务锁，逐组串行验证并更新结果。维护者加 `--publish` 可逐组提交并核对远端。队列结束后完整复核原始划分、候选和已选预测。
+在已保留正式 PILOT、SSVD 训练档案的环境中，先执行下列命令。初次扫描把缺少新选模记录的组标为待完成。队列只在空闲 GPU 上分派任务，独占任务锁，逐组串行验证并更新结果。维护者加 `--publish` 可逐组提交并核对远端。队列结束后完整复核原始划分、候选和已选预测。
 
 ```bash
 python -m tests.test_formal_codebert
 python -m scripts.analyze_formal --partial
-python -u -m scripts.run_paper_queue --baselines-only
+python -m scripts.check_sampling
+python -m scripts.summarize
+python -u -m scripts.run_paper_queue
 ```
 
 可在一张空闲卡上独立运行一个划分。PNU、LP、Supervised、Standard SSL 分别使用 `pnu`、`lp`、`supervised`、`standard`，支持 5%、10%、30%。`full` 只接受 100%。
@@ -46,12 +48,15 @@ python -m scripts.summarize
 | 方法 | 候选 |
 |---|---|
 | Supervised、Standard SSL、LP | 初始监督教师、第 1、2、3 轮结束 |
-| PNU、VulFold（仓库名 CrossVul） | 总步数的 25%、50%、75%、100%，向上取整 |
+| PNU | 第 1 至第 4 个均衡采样 epoch 末 |
+| VulFold（仓库名 CrossVul） | 总步数的 25%、50%、75%、100%，向上取整 |
 | Full Supervised | 第 1 至第 5 轮结束 |
 
-- **Supervised 与 Standard SSL** 共用初始标记 BCE 教师，含原配置中的 `archived_teacher`。小数据集每批 16 条，DiverseVul 每批 32 条。教师至少训练 359 或 2443 步并覆盖一轮标记数据，随后三轮每轮 256 步。Supervised 使用原标记集，Standard SSL 每轮从 2048 条候选中取置信度至少 0.70 的至多 512 条，联合真实标签训练。原训练入口为 `scripts.run_baseline_benchmarks`。重选只读四个已有权重。原训练时间从[既有记录](../results/formal/previous.csv)读取，不从当前文件时间戳重新估计。
-- **PNU** 借鉴 [Sakai 等](https://proceedings.mlr.press/v70/sakai17a.html) 和 [Kiryo 等](https://arxiv.org/abs/1703.00593)，复用历史 CodeBERT 的 nnNU 分支。每批 8P、8N、16U，先验 π 只取可见正例比例。正类损失为 softplus(−s)，负类损失为 softplus(s)，s 为正负 logit 差。PN 是两类条件损失的先验加权和。nnNU 是负类监督项加 max(0, U 上的正类损失均值 − (1−π) × N 上的正类损失均值)。两项风险等权。ReVeal、Devign、DiverseVul 分别更新 359、359、2443 步。没有 MLM、交叉拟合或蒸馏。
-- **LP** 采用 [Iscen 等的算法 1](https://openaccess.thecvf.com/content_CVPR_2019/papers/Iscen_Label_Propagation_for_Deep_Semi-Supervised_Learning_CVPR_2019_paper.pdf#page=4)。从同一初始监督教师开始。每轮仅为训练集提取最后一层 CLS 并做 L2 归一化，分块精确搜索 50 个非自身近邻。正余弦相似度取三次方，以 A + Aᵀ 对称化并按度对称归一化为 W。以可见标签独热编码为 Y，其余行置零，用至多 20 次共轭梯度迭代解 (I − 0.99W)Z = Y。逐行归一化非负分数后取最大类。置信度为 1 − H/log 2，按最大值归一化，真实标记置信度固定为 1。类别权重按真实标记和伪标签合计频数取倒数，归一至两类均值为 1。无传播信号的未标记样本权重为零，不计入类别频数。每批一半真实标记、一半未标记，使用两种权重的乘积加权交叉熵。每轮 256 步，三轮重新建图并按 Standard SSL 重置优化器和调度器。
+- **初始教师** 在每个标记集上从原始 CodeBERT 做 3 个完整监督 epoch，每个 epoch 使用全体真实标记各一次。ReVeal、Devign 每批 16 条，DiverseVul 每批 32 条。Supervised、Standard SSL、LP 共用该教师，各自从它开始连续训练三轮，每轮 3 个 epoch。每轮按实际批数重置 AdamW 和线性调度，前 10% 预热。
+- **Supervised** 每个 epoch 重新打乱标记集，按长度分桶，末批保留。
+- **Standard SSL** 每轮由上轮末模型预测全部未标记训练函数。按 max(p, 1−p) 从高到低选取置信度至少 0.70 的函数，同分按源行号升序，最多取与标记集等量的伪标签。每个 epoch 遍历全部真实标记和当轮选中的伪标签各一次，下一轮重新选取。分轮选样见 `selected{1,2,3}.csv`，全池概率仅保存在训练机上。
+- **PNU** 借鉴 [Sakai 等](https://proceedings.mlr.press/v70/sakai17a.html) 和 [Kiryo 等](https://arxiv.org/abs/1703.00593)，复用历史 CodeBERT 的 nnNU 分支。每批 8P、8N、16U，先验 π 只取可见正例比例。正类损失为 softplus(−s)，负类损失为 softplus(s)，s 为正负 logit 差。PN 是两类条件损失的先验加权和。nnNU 是负类监督项加 max(0, U 上的正类损失均值 − (1−π) × N 上的正类损失均值)。两项风险等权。连续训练 4 个均衡采样 epoch，每轮 ceil(标记多数类条数 / 8) 步。没有 MLM、交叉拟合或蒸馏。
+- **LP** 采用 [Iscen 等的算法 1](https://openaccess.thecvf.com/content_CVPR_2019/papers/Iscen_Label_Propagation_for_Deep_Semi-Supervised_Learning_CVPR_2019_paper.pdf#page=4)。从同一初始监督教师开始。每轮仅为训练集提取最后一层 CLS 并做 L2 归一化，分块精确搜索 50 个非自身近邻。正余弦相似度取三次方，以 A + Aᵀ 对称化并按度对称归一化为 W。以可见标签独热编码为 Y，其余行置零，用至多 20 次共轭梯度迭代解 (I − 0.99W)Z = Y。逐行归一化非负分数后取最大类。置信度为 1 − H/log 2，按最大值归一化，真实标记置信度固定为 1。类别权重按真实标记和伪标签合计频数取倒数，归一至两类均值为 1。无传播信号的未标记样本权重为零，不计入类别频数。每批一半真实标记、一半未标记，使用两种权重的乘积加权交叉熵。每个 epoch 遍历标记集一次，尾批也保持一比一。传播样本打乱后无放回循环，三轮分别重新建图。
 - **Full Supervised** 从原始 CodeBERT 开始，每轮打乱后按长度分桶，最后一批保留，每个训练样本每轮恰好出现一次。AdamW 和线性学习率调度器跨五轮连续运行，前 10% 预热。旧单轮结果仅供核对。
 - 新训练均使用原始 CodeBERT 或指定的监督教师、512 token、BF16、AdamW、学习率 2e-5、权重衰减 0.01、梯度裁剪 1.0。LP 与全监督批量沿用普通监督。权重不纳入 Git。
 - **PILOT** 只接收可见正例，其他训练记录都不提供真实标签。遵循发布实现的初训、可靠负例识别、重训、最多五轮扩张及最终混合对比学习，三个完整训练阶段各五轮。原验证选模逻辑保留。输入按官方方式规范化空白。适配器处理指定 GPU、单样本维度、空正例列表、原始行号记录和固定验证输入，移除训练中的测试调用。
@@ -59,16 +64,6 @@ python -m scripts.summarize
 
 现有结果从保存的预测和正式配置核对。完整训练档案的检查入口为 `scripts.analyze_formal`，它需要本地训练权重和分轮选样文件。发布的逐样本预测和汇总可以在没有权重的情况下使用。正式结果见[基线记录](../results/formal/README.md)。
 
-## 推理成本
+## 成本与复用
 
-新选模任务在首次独立测试时同步计时。下列命令只补充未计时的原协议基线，逐个加载已选检查点，预热一批后计时整个测试集的前向和概率收集，不计加载与分词。使用原方法的精度、批量和填充方式。计时结果写入 `results/formal/inference.csv`，已计时的检查点会跳过。缺少有效检查点时不计时。可用 `--seed 42` 指定种子。
-
-```bash
-export CUDA_VISIBLE_DEVICES=1
-python -m scripts.measure_baselines codebert
-PYTHONPATH="$PILOT_RUNTIME" python -m scripts.measure_baselines pilot
-python -m scripts.measure_baselines ssvd
-python -m scripts.summarize
-```
-
-部分归档的普通基线曾将验证和测试合并按长度组批。单独计时测试集可能改变 BF16 的舍入，表中同时记录与归档概率的平均和最大绝对差。主表始终采用原选模记录及对应的逐样本预测。不同精度和批量的耗时反映各自实际实现。
+低标注模型写入 `results/formal/<dataset>/seed<seed>/label<rate>/epochs/`。同一划分的初始教师保存于 `teacher/`，每轮都从前一轮末继续，不从验证最佳轮回退。记录的总时间包括分词、初始教师、各轮训练、伪标签预测或 CLS 提取与建图传播、验证和保存。分项耗时已经包括在总计中。五轮全监督沿用已完成组的计时范围，训练从分词后开始。PILOT、SSVD 保留原记录。所有方法的测试推理独立计时，预热后统计组批、前向和概率收集，不计分词及加载。

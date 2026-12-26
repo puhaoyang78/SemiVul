@@ -17,7 +17,7 @@ from src.evaluation import measures, validation_threshold
 from src.io_utils import protocol, read_csv, read_json, write_csv, write_json
 from src.model import encode, initialize, pad, predict, schedule, tokenize, update
 
-ROOT = Path('results/crossvul')
+ROOT = Path('results/vulfold')
 METHODS = ('crossvul', 'within', 'ensemble', 'direct', 'unfrozen')
 
 
@@ -53,34 +53,46 @@ def train_encoders(out, config, y, in_a, tokenizer, tokens, device):
             continue
         print('training', name, len(ids), flush=True)
         start = perf_counter()
-        net = fit_supervised(config, y, ids, tokenizer, tokens, device)
+        net, epochs = fit_supervised(config, name, y, ids, tokenizer, tokens, device)
         torch.cuda.synchronize(device)
-        usage = dict(seconds=perf_counter()-start, steps=config['encoder']['steps'], labeled=len(ids),
+        save_checkpoint(net, folder)
+        usage = dict(seconds=perf_counter()-start, steps=config[name]['steps'], epochs=epochs, labeled=len(ids),
                      positives=int(y[ids].sum()), prior=float(y[ids].mean()),
                      peak_mib=torch.cuda.max_memory_allocated(device)/2**20)
-        save_checkpoint(net, folder)
         write_json(folder/'usage.json', usage)
         del net
 
 
 def representations(out, config, tokenizer, tokens, device):
+    path = out/'representations.pt'
+    if path.exists():
+        return (*torch.load(path,map_location='cpu',weights_only=True), read_json(out/'features.json')['seconds'])
+    start = perf_counter()
     matrices = []
     for name in ('EA', 'EB'):
         net = initialize(out/name, config['seed'], device).eval().requires_grad_(False)
         matrices.append(encode(net, tokenizer, tokens, range(len(tokens)), config['eval_batch_size'],
                                device, config['bf16'], cls=True))
         del net
-    return matrices
+    torch.save(matrices, out/'representations.tmp')
+    result = (*matrices, perf_counter()-start)
+    # The timing includes writing both matrices. Keep the cost with the cached data.
+    write_json(out/'features.json',dict(seconds=result[-1]))
+    (out/'representations.tmp').replace(path)
+    return result
 
 
 @torch.inference_mode()
-def direct_targets(out, config, tokenizer, tokens, in_a, device):
+def direct_targets(out, config, features, in_a, device):
     # Keep the original branch classifiers. Neither teacher predicts its own training fold.
-    q = torch.full((len(tokens),), float('nan'))
-    for branch, mask in [('EA', ~in_a), ('EB', in_a)]:
+    q = torch.full((len(in_a),), float('nan'))
+    for branch, mask, x in [('EA', ~in_a, features[0]), ('EB', in_a, features[1])]:
         ids = np.flatnonzero(mask)
         model = initialize(out/branch, config['seed'], device).eval().requires_grad_(False)
-        q[ids] = encode(model, tokenizer, tokens, ids, config['eval_batch_size'], device, config['bf16'])
+        for batch in torch.as_tensor(ids).split(config['eval_batch_size']):
+            with torch.autocast(device.type, dtype=torch.bfloat16, enabled=config['bf16']):
+                logits = model.classifier(x[batch].to(device).unsqueeze(1)).float()
+            q[batch] = logits.softmax(1)[:,1].cpu()
         del model
     if not torch.isfinite(q).all():
         raise ValueError('Incomplete out-of-fold targets')
@@ -88,6 +100,7 @@ def direct_targets(out, config, tokenizer, tokens, in_a, device):
 
 
 def distill(out, config, head, q, hidden, tokenizer, tokens, valid, validation, device, *, train_head=False):
+    start = perf_counter()
     cfg = config['student']
     net = student_from_head(config, head, device, train_head=train_head)
     initial = [p.detach().cpu().clone() for p in net.classifier.parameters()]
@@ -109,7 +122,6 @@ def distill(out, config, head, q, hidden, tokenizer, tokens, valid, validation, 
         history, start_step, elapsed = state['history'], state['step'], state['elapsed']
         del state
     y = np.array([r.label for r in valid])
-    start = perf_counter()
     for step, ids in enumerate(order[start_step:], start_step+1):
         batch = pad(tokenizer, tokens, ids, device)
         target = hidden[ids].to(device) if hidden is not None else None
@@ -156,10 +168,10 @@ def fit(out, dataset, rate, seed, source, train_file, valid_file, method, device
     train, valid = read_functions(train_file), read_functions(valid_file)
     if {r.source_row for r in train} & {r.source_row for r in valid}:
         raise ValueError('Overlapping train and validation rows')
-    config = configuration(dataset, rate, len(train), seed, source)
+    y = np.array([r.label for r in train])
+    config = configuration(dataset, rate, y, seed, source)
     config.update(torch=str(torch.__version__), transformers=transformers.__version__)
     protocol(out, config)
-    y = np.array([r.label for r in train])
     in_a = folds(y, seed)
     assigned = [(r.source_row, r.label, 'A' if flag else 'B') for r, flag in zip(train, in_a, strict=True)]
     if (out/'folds.csv').exists():
@@ -175,55 +187,67 @@ def fit(out, dataset, rate, seed, source, train_file, valid_file, method, device
         raise ValueError('Run CrossVul for the same budget before its matched ablations')
     torch.cuda.set_device(device)
     torch.cuda.reset_peak_memory_stats(device)
-    start = perf_counter()
+    run_start = start = perf_counter()
     tokenizer, tokens = tokenize(train, source)
     _, validation = tokenize(valid, source)
     preparation = perf_counter()-start
     train_encoders(out, config, y, in_a, tokenizer, tokens, device)
-    encoder_seconds = sum(read_json(out/name/'usage.json')['seconds'] for name in ('EA', 'EB'))
+    encoder_usage = [read_json(out/name/'usage.json') for name in ('EA','EB')]
+    encoder_seconds = sum(r['seconds'] for r in encoder_usage)
     if method == 'ensemble':
         teacher = read_json(out/'crossvul/training.json')
+        start = perf_counter()
         scores, _ = ensemble(out, config, tokenizer, validation, device)
         truth = np.array([r.label for r in valid])
         best = measures(truth, scores, validation_threshold(truth, scores))
         predictions(folder/'valid.csv', valid, scores)
-        record = dict(selected=best, steps=0, draws=0, seconds=0., head_seconds=teacher['head_seconds'],
+        record = dict(selected=best, steps=0, draws=0, seconds=perf_counter()-start,
+                      head_seconds=teacher['head_seconds'], head_epochs=teacher['head_epochs'],
                       features_seconds=teacher['features_seconds'])
-    elif method == 'direct':
-        start = perf_counter()
-        q = direct_targets(out, config, tokenizer, tokens, in_a, device)
-        target_seconds = perf_counter()-start
-        write_csv(folder/'targets.csv', ('source_row','teacher','probability'),
-                  ((r.source_row, 'EB' if flag else 'EA', float(p))
-                   for r,flag,p in zip(train,in_a,q,strict=True)))
-        record = distill(folder, config, None, q, None, tokenizer, tokens, valid, validation, device, train_head=True)
-        record.update(features_seconds=0., head_seconds=0., target_seconds=target_seconds,
-                      teacher='original opposite-fold encoder and classifier')
     else:
-        start = perf_counter()
-        left, right = representations(out, config, tokenizer, tokens, device)
-        features_seconds = perf_counter()-start
-        if method == 'unfrozen':
-            head = initialize(config['model'], seed, device).classifier.eval().requires_grad_(False)
-            head.load_state_dict(torch.load(out/'crossvul/head.pt', map_location='cpu', weights_only=True))
-            head_seconds = read_json(out/'crossvul/training.json')['head_seconds']
-        else:
-            features = head_inputs(left, right, in_a, within=method == 'within')
+        if method == 'direct':
+            left, right, features_seconds = representations(out, config, tokenizer, tokens, device)
             start = perf_counter()
-            head = fit_supervised(config, y, np.arange(len(train)), tokenizer, tokens, device, features=features)
-            torch.cuda.synchronize(device)
-            head_seconds = perf_counter()-start
-            torch.save(head.state_dict(), folder/'head.pt')
-            del features
-        start = perf_counter()
-        q, hidden = targets(head, left, right, config, device)
-        target_seconds = perf_counter()-start
-        del left, right
+            q = direct_targets(out, config, (left,right), in_a, device)
+            del left, right
+            write_csv(folder/'targets.csv', ('source_row','teacher','probability'),
+                      ((r.source_row, 'EB' if flag else 'EA', float(p))
+                       for r,flag,p in zip(train,in_a,q,strict=True)))
+            head, hidden = None, None
+            cost = dict(features_seconds=features_seconds, head_seconds=0., target_seconds=perf_counter()-start,
+                        teacher='original opposite-fold encoder and classifier')
+        else:
+            source_folder = out/'crossvul' if method=='unfrozen' else folder
+            if not (source_folder/'targets.json').exists():
+                if method=='unfrozen':
+                    raise ValueError('Missing shared targets')
+                left, right, features_seconds = representations(out, config, tokenizer, tokens, device)
+                start = perf_counter()
+                features = head_inputs(left, right, in_a, within=method == 'within')
+                head, epochs = fit_supervised(config, 'head', y, np.arange(len(train)), tokenizer,
+                                              tokens, device, features=features)
+                torch.cuda.synchronize(device)
+                torch.save(head.state_dict(), folder/'head.pt')
+                head_seconds = perf_counter()-start
+                del features
+                start = perf_counter()
+                q, hidden = targets(head, left, right, config, device)
+                torch.save((q, hidden), folder/'targets.pt')
+                cost = dict(features_seconds=features_seconds, head_seconds=head_seconds,
+                            head_epochs=epochs, target_seconds=perf_counter()-start)
+                write_json(folder/'targets.json', cost)
+                del left, right
+            else:
+                cost = read_json(source_folder/'targets.json')
+                head = initialize(config['model'], seed, device).classifier.eval().requires_grad_(False)
+                head.load_state_dict(torch.load(source_folder/'head.pt', map_location='cpu', weights_only=True))
+                q, hidden = torch.load(source_folder/'targets.pt', map_location='cpu', weights_only=True)
         record = distill(folder, config, head, q, hidden, tokenizer, tokens, valid, validation, device,
-                         train_head=method == 'unfrozen')
-        record.update(features_seconds=features_seconds, head_seconds=head_seconds, target_seconds=target_seconds)
+                         train_head=method in ('direct','unfrozen'))
+        record.update(cost)
     record.update(method=method, encoder_seconds=encoder_seconds, preparation_seconds=preparation,
-                  head_prior=float(y.mean()), peak_mib=torch.cuda.max_memory_allocated(device)/2**20,
+                  head_prior=float(y.mean()), execution_seconds=perf_counter()-run_start,
+                  peak_mib=max(torch.cuda.max_memory_allocated(device)/2**20, *(r['peak_mib'] for r in encoder_usage)),
                   gpu=torch.cuda.get_device_name(device))
     record['total_seconds'] = sum(record[k] for k in ('encoder_seconds', 'head_seconds', 'features_seconds',
                                  'seconds', 'preparation_seconds')) + record.get('target_seconds', 0.)
